@@ -11,6 +11,8 @@ Les Pokémon (selection) restent vides : à remplir à la main ou par une étape
 import argparse, json, re, subprocess, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 VS = re.compile(r"^(?:(?P<round>.*?)\s*[-–:|]\s*)?(?P<a>.+?)\s+(?:vs\.?|VS|Vs)\s+(?P<b>.+)$")
 TS = re.compile(r"^\s*(?:(\d+):)?(\d{1,2}):(\d{2})\s+(.+)$")
 
@@ -69,14 +71,9 @@ def main():
     data = build(info, args.event)
     if not data["teams"]:
         sys.exit("Aucun chapitre 'A vs B' trouvé : ajoute les matchs à la main.")
-    out = Path(__file__).resolve().parent.parent / "data" / f"{info['id']}.json"
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-
-    idx = out.parent / "index.json"
-    files = json.loads(idx.read_text(encoding="utf-8")) if idx.exists() else []
-    if out.name not in files:
-        idx.write_text(json.dumps(files + [out.name], indent=1), encoding="utf-8")
-    print(f"{len(data['teams'])} matchs -> {out}")
+    from add_export import register
+    name = register(info["id"], data)
+    print(f"{len(data['teams'])} matchs -> data/{name}.js")
 
 
 if __name__ == "__main__":
