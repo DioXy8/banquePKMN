@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banque de replays VGC · recherche de matchups</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Banque de replays VGC</h1>
+    <p class="sub">Cherche un matchup, trouve les games et les VODs.</p>
+  </header>
+
+  <main>
+    <section class="finder" aria-label="Recherche de matchup">
+      <div class="side">
+        <label for="me-in">Mes Pokémon</label>
+        <input id="me-in" list="mons" placeholder="Ajouter un Pokémon…" autocomplete="off">
+        <div id="me-chips" class="chips"></div>
+      </div>
+      <span class="vs" aria-hidden="true">vs</span>
+      <div class="side">
+        <label for="opp-in">Pokémon adverses</label>
+        <input id="opp-in" list="mons" placeholder="Ajouter un Pokémon…" autocomplete="off">
+        <div id="opp-chips" class="chips"></div>
+      </div>
+      <datalist id="mons"></datalist>
+    </section>
+
+    <section class="filters" aria-label="Filtres">
+      <input id="q" type="search" placeholder="Joueur, événement, ronde…" aria-label="Recherche texte">
+      <select id="result" aria-label="Résultat">
+        <option value="">Tous les résultats</option>
+        <option value="win">Victoires</option>
+        <option value="loss">Défaites</option>
+      </select>
+      <label class="check"><input id="leadOnly" type="checkbox"> Seulement en lead</label>
+    </section>
+
+    <p id="count" class="count" aria-live="polite"></p>
+    <section id="list" class="list"></section>
+    <p id="empty" class="empty" hidden>Aucune game ne correspond. Retire un Pokémon ou un filtre.</p>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
