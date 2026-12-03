@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Banque de replays VGC · recherche de matchups</title>
+  <title>VGC Replays · matchups</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
@@ -11,24 +11,24 @@
 </head>
 <body>
   <header class="top">
-    <h1>Banque de replays VGC</h1>
-    <p class="sub">Cherche un matchup, trouve les games et les VODs.</p>
+    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Matchups</span></div>
   </header>
 
-  <main>
-    <section class="finder" aria-label="Recherche de matchup">
-      <div class="side">
-        <label for="me-in">Mes Pokémon</label>
-        <input id="me-in" list="mons" placeholder="Ajouter un Pokémon…" autocomplete="off">
-        <div id="me-chips" class="chips"></div>
+  <main class="wrap">
+    <h1>Trouve une game par matchup</h1>
+
+    <section class="finder" aria-label="Matchup">
+      <div class="panel" id="me-panel">
+        <div class="phead"><h2>Mes Pokémon</h2><button type="button" class="clear" id="me-clear">Effacer</button></div>
+        <input id="me-q" type="search" placeholder="Filtrer (nom FR ou EN)…" aria-label="Filtrer mes Pokémon" autocomplete="off">
+        <div id="me-grid" class="grid"></div>
       </div>
-      <span class="vs" aria-hidden="true">vs</span>
-      <div class="side">
-        <label for="opp-in">Pokémon adverses</label>
-        <input id="opp-in" list="mons" placeholder="Ajouter un Pokémon…" autocomplete="off">
-        <div id="opp-chips" class="chips"></div>
+      <div class="vs" aria-hidden="true">VS</div>
+      <div class="panel" id="opp-panel">
+        <div class="phead"><h2>Pokémon adverses</h2><button type="button" class="clear" id="opp-clear">Effacer</button></div>
+        <input id="opp-q" type="search" placeholder="Filtrer (nom FR ou EN)…" aria-label="Filtrer les Pokémon adverses" autocomplete="off">
+        <div id="opp-grid" class="grid"></div>
       </div>
-      <datalist id="mons"></datalist>
     </section>
 
     <section class="filters" aria-label="Filtres">
@@ -46,6 +46,10 @@
     <p id="empty" class="empty" hidden>Aucune game ne correspond. Retire un Pokémon ou un filtre.</p>
   </main>
 
+  <!-- DATA -->
+  <script src="data/names.js"></script>
+  <script src="data/stuttgart.js"></script>
+  <!-- /DATA -->
   <script src="app.js"></script>
 </body>
 </html>
