@@ -6,7 +6,25 @@ let games = [];
 const spriteUrl = (name) =>
   "https://play.pokemonshowdown.com/sprites/gen5/" +
   name.toLowerCase().replace(/[^a-z0-9-]/g, "") + ".png";
-const base = (n) => n.replace(/-Mega(-[XY])?$/, "");
+let names = {};      // EN -> FR (data/names.json)
+let toEn = {};       // nom normalisé (FR ou EN) -> EN
+const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const disp = (n) => names[n] || n;
+// "Floette-Eternal" -> "Floette", "Salamence-Mega" -> "Salamence", "Ho-Oh" reste "Ho-Oh"
+function base(n) {
+  for (let s = n; s; s = s.slice(0, s.lastIndexOf("-"))) {
+    if (names[s]) return s;
+    if (s.lastIndexOf("-") < 0) break;
+  }
+  return n.replace(/-Mega(-[XY])?$/, "");
+}
+// timecode lu dans l'URL (?t=123 ou &t=123s)
+function timecode(url) {
+  const m = /[?&#]t=(\d+)/.exec(url);
+  if (!m) return "";
+  const t = +m[1], h = Math.floor(t / 3600), mi = Math.floor((t % 3600) / 60), se = t % 60;
+  return (h ? h + ":" + String(mi).padStart(2, "0") : mi) + ":" + String(se).padStart(2, "0");
+}
 const fix = (s = "") => s.replace(/Â·/g, "·").replace(/\s+/g, " ").trim();
 
 function el(tag, attrs = {}, ...kids) {
@@ -122,9 +140,11 @@ function card(g) {
     teamRow([...g.sel.opp.lead, ...g.sel.opp.back], g.sel.opp.lead, "Pokémon adverses"));
 
   const vod = g.vod
-    ? el("a", { class: "open", href: g.vod, target: "_blank", rel: "noopener" }, "Voir la VOD")
+    ? el("a", { class: "open", href: g.vod, target: "_blank", rel: "noopener" },
+        "Voir la VOD" + (timecode(g.vod) ? " à " + timecode(g.vod) : ""))
     : el("span", { class: "novod" }, "VOD à ajouter");
 
+  if (!g.flow.length) return el("article", { class: `card ${g.result || "none"}` }, head, teams, el("div", { class: "foot" }, vod));
   const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
   plan.addEventListener("toggle", () => {
     if (!plan.open || plan.dataset.done) return;
@@ -165,7 +185,7 @@ function render() {
 
 function drawChips(side) {
   $(side + "-chips").replaceChildren(...state[side].map((n) => {
-    const b = el("button", { type: "button", class: "chip", "aria-label": "Retirer " + n }, n + " ×");
+    const b = el("button", { type: "button", class: "chip", "aria-label": "Retirer " + disp(n) }, disp(n) + " ×");
     b.onclick = () => { state[side] = state[side].filter((x) => x !== n); drawChips(side); render(); };
     return b;
   }));
@@ -174,13 +194,18 @@ function drawChips(side) {
 function bindPicker(side) {
   const input = $(side + "-in");
   input.addEventListener("change", () => {
-    const v = base(input.value.trim());
+    const typed = input.value.trim();
+    const v = toEn[norm(typed)] || base(typed);
     input.value = "";
     if (v && !state[side].includes(v)) { state[side].push(v); drawChips(side); render(); }
   });
 }
 
 async function init() {
+  try {
+    names = await (await fetch("data/names.json")).json();
+    for (const [en, fr] of Object.entries(names)) { toEn[norm(en)] = en; toEn[norm(fr)] = en; }
+  } catch (e) { /* recherche en anglais seulement */ }
   try {
     games = await load();
   } catch (e) {
@@ -191,7 +216,8 @@ async function init() {
   }
   const species = new Set(games.flatMap((g) =>
     ["me", "opp"].flatMap((s) => [...g.sel[s].lead, ...g.sel[s].back]).map(base)));
-  $("mons").replaceChildren(...[...species].sort().map((n) => el("option", { value: n })));
+  $("mons").replaceChildren(...[...species].sort((a, b) => disp(a).localeCompare(disp(b), "fr"))
+    .map((n) => el("option", { value: disp(n), label: n })));
   bindPicker("me"); bindPicker("opp");
   for (const id of ["q", "result", "leadOnly"]) $(id).addEventListener("input", render);
   render();
