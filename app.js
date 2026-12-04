@@ -1,44 +1,5 @@
-/* Données : data/*.js remplissent window.VGC_EXPORTS (exports vgcplanner) et window.VGC_NAMES (EN -> FR). */
-const $ = (id) => document.getElementById(id);
-const names = window.VGC_NAMES || {};
+/* Données : stuttgart.js et live.js remplissent window.VGC_EXPORTS ; utilitaires dans common.js. */
 const state = { me: [], opp: [] };
-
-/* ---------- utilitaires ---------- */
-const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const disp = (n) => names[n] || n;
-const fix = (s = "") => s.replace(/Â·/g, "·").replace(/\s+/g, " ").trim();
-const spriteUrl = (n) =>
-  "https://play.pokemonshowdown.com/sprites/gen5/" + n.toLowerCase().replace(/[^a-z0-9-]/g, "") + ".png";
-
-// "Floette-Eternal" -> "Floette", "Salamence-Mega" -> "Salamence", "Ho-Oh" reste "Ho-Oh"
-function base(n) {
-  for (let s = n; s; s = s.slice(0, s.lastIndexOf("-"))) {
-    if (names[s]) return s;
-    if (s.lastIndexOf("-") < 0) break;
-  }
-  return n.replace(/-Mega(-[XY])?$/, "");
-}
-
-function timecode(url) {
-  const m = /[?&#]t=(\d+)/.exec(url);
-  if (!m) return "";
-  const t = +m[1], h = Math.floor(t / 3600), mi = Math.floor((t % 3600) / 60), se = t % 60;
-  return (h ? h + ":" + String(mi).padStart(2, "0") : mi) + ":" + String(se).padStart(2, "0");
-}
-
-function el(tag, attrs = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  e.append(...kids);
-  return e;
-}
-
-function icon(n, cls = "") {
-  const img = el("img", { src: spriteUrl(n), alt: disp(base(n)), title: disp(base(n)), loading: "lazy" });
-  if (cls) img.className = cls;
-  img.onerror = () => img.replaceWith(el("span", { class: "fallback" }, disp(base(n))));
-  return img;
-}
 
 /* ---------- données ---------- */
 function normalize(data) {
@@ -178,7 +139,7 @@ function render() {
   $("empty").hidden = out.length > 0;
   $("empty").textContent = games.length
     ? "Aucune game ne correspond. Retire un Pokémon ou un filtre."
-    : "Aucune donnée. Ajoute un export avec tools/add_export.py (voir le README).";
+    : "Aucune game chargée : names.js, stuttgart.js et live.js doivent être à côté de index.html sur GitHub.";
   const w = out.filter((g) => g.result === "win").length;
   const l = out.filter((g) => g.result === "loss").length;
   $("count").textContent = out.length
@@ -187,27 +148,51 @@ function render() {
 }
 
 /* ---------- sélecteur de Pokémon (portraits) ---------- */
-function drawPicker(side) {
+const ALL = Object.keys(names).sort((x, y) => disp(x).localeCompare(disp(y), "fr"));
+
+// Sans saisie : les Pokémon présents dans les données. Avec saisie : tous les Pokémon qui correspondent.
+function candidates(side) {
   const q = norm($(side + "-q").value);
-  const tiles = pool[side]
-    .filter((n) => !q || norm(n).includes(q) || norm(disp(n)).includes(q))
-    .map((n) => {
-      const on = state[side].includes(n);
-      const b = el("button", { type: "button", class: "tile" + (on ? " on" : ""), "aria-pressed": String(on), title: n },
-        icon(n), el("span", {}, disp(n)));
-      b.onclick = () => {
-        state[side] = on ? state[side].filter((x) => x !== n) : [...state[side], n];
-        drawPicker(side);
-        render();
-      };
-      return b;
-    });
-  $(side + "-grid").replaceChildren(...(tiles.length ? tiles : [el("p", { class: "none" }, "Aucun Pokémon")]));
+  if (!q) return pool[side];
+  const src = ALL.length ? ALL : pool[side];
+  const list = src.filter((n) => norm(n).includes(q) || norm(disp(n)).includes(q));
+  const exact = list.find((n) => norm(n) === q || norm(disp(n)) === q);
+  return (exact ? [exact, ...list.filter((n) => n !== exact)] : list).slice(0, 30);
+}
+
+function toggle(side, n) {
+  state[side] = state[side].includes(n) ? state[side].filter((x) => x !== n) : [...state[side], n];
+  drawPicker(side);
+  render();
+}
+
+function drawPicker(side) {
+  const tiles = candidates(side).map((n) => {
+    const on = state[side].includes(n);
+    const b = el("button", { type: "button", class: "tile" + (on ? " on" : ""), "aria-pressed": String(on), title: n },
+      icon(n), el("span", {}, disp(n)));
+    b.onclick = () => toggle(side, n);
+    return b;
+  });
+  $(side + "-grid").replaceChildren(...(tiles.length ? tiles : [el("p", { class: "none" }, "Aucun Pokémon de ce nom")]));
+  $(side + "-sel").replaceChildren(...state[side].map((n) => {
+    const c = el("button", { type: "button", class: "chip", "aria-label": "Retirer " + disp(n) }, disp(n) + " ×");
+    c.onclick = () => toggle(side, n);
+    return c;
+  }));
 }
 
 for (const side of ["me", "opp"]) {
-  $(side + "-q").addEventListener("input", () => drawPicker(side));
-  $(side + "-clear").onclick = () => { state[side] = []; drawPicker(side); render(); };
+  const input = $(side + "-q");
+  input.addEventListener("input", () => drawPicker(side));
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const first = candidates(side)[0];
+    if (first && !state[side].includes(first)) { input.value = ""; toggle(side, first); }
+    else drawPicker(side);
+  });
+  $(side + "-clear").onclick = () => { state[side] = []; input.value = ""; drawPicker(side); render(); };
   drawPicker(side);
 }
 for (const id of ["q", "result", "leadOnly"]) $(id).addEventListener("input", render);
