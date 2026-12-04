@@ -96,3 +96,28 @@ input[type="search"], select {
   .turn { grid-template-columns: 1.8rem 1fr; }
   .turn .col.opp { grid-column: 2; }
 }
+
+/* ---- navigation, pastilles, page Ajouter ---- */
+.nav { margin-left: auto; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; padding: .3rem .8rem; }
+.nav:hover { border-color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: .35rem; min-height: 1.8rem; }
+.chip { background: var(--accent); color: #fff; border: 0; border-radius: 999px; padding: .15rem .7rem; cursor: pointer; font-size: .9rem; }
+.chip.lead { background: var(--win); color: #06210f; }
+.card-box { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; display: grid; gap: .6rem; }
+.card-box h2 { margin-bottom: .2rem; }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .6rem; }
+.f { display: grid; gap: .2rem; font-size: .9rem; color: var(--muted); }
+.f input, .f select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: .5rem .7rem; color: var(--ink); width: 100%; }
+.btn { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: .55rem 1rem; font-weight: 600; cursor: pointer; }
+.btn.alt { background: var(--panel2); color: var(--ink); border: 1px solid var(--line); }
+.btn:disabled { opacity: .5; cursor: wait; }
+.status { min-height: 1.4rem; margin: 0; }
+.status.good { color: var(--win); }
+.status.bad { color: var(--loss); }
+.hint { color: var(--muted); font-size: .9rem; margin: 0; }
+.player-box { aspect-ratio: 16 / 9; background: #000; border-radius: 8px; overflow: hidden; }
+.player-box iframe { width: 100%; height: 100%; }
+.sel-row { margin: 0; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; color: var(--muted); font-size: .9rem; }
+.tile.lead { border-color: var(--win); background: #14301f; }
+.tile.back { border-color: var(--accent); background: #1b2a45; }
+.done { margin: 0; padding-left: 1.1rem; color: var(--muted); font-size: .9rem; }
