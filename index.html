@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Matchups</span></div>
+    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Matchups</span><a class="nav" href="add.html">Ajouter une game</a></div>
   </header>
 
   <main class="wrap">
@@ -20,13 +20,15 @@
     <section class="finder" aria-label="Matchup">
       <div class="panel" id="me-panel">
         <div class="phead"><h2>Mes Pokémon</h2><button type="button" class="clear" id="me-clear">Effacer</button></div>
-        <input id="me-q" type="search" placeholder="Filtrer (nom FR ou EN)…" aria-label="Filtrer mes Pokémon" autocomplete="off">
+        <input id="me-q" type="search" placeholder="Tape un nom (FR ou EN) puis clique le portrait" aria-label="Chercher mes Pokémon" autocomplete="off">
+        <div id="me-sel" class="chips"></div>
         <div id="me-grid" class="grid"></div>
       </div>
       <div class="vs" aria-hidden="true">VS</div>
       <div class="panel" id="opp-panel">
         <div class="phead"><h2>Pokémon adverses</h2><button type="button" class="clear" id="opp-clear">Effacer</button></div>
-        <input id="opp-q" type="search" placeholder="Filtrer (nom FR ou EN)…" aria-label="Filtrer les Pokémon adverses" autocomplete="off">
+        <input id="opp-q" type="search" placeholder="Tape un nom (FR ou EN) puis clique le portrait" aria-label="Chercher les Pokémon adverses" autocomplete="off">
+        <div id="opp-sel" class="chips"></div>
         <div id="opp-grid" class="grid"></div>
       </div>
     </section>
@@ -47,9 +49,11 @@
   </main>
 
   <!-- DATA -->
-  <script src="data/names.js"></script>
-  <script src="data/stuttgart.js"></script>
+  <script src="names.js"></script>
+  <script src="stuttgart.js"></script>
+  <script src="live.js"></script>
   <!-- /DATA -->
+  <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
