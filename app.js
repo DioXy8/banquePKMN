@@ -4,31 +4,45 @@ const state = { me: [], opp: [] };
 /* ---------- données ---------- */
 function normalize(data) {
   const out = [];
-  for (const team of data.teams || []) {
-    for (const plan of team.plans || []) {
-      const [opponent, ...ev] = fix(plan.opponent?.name).split(" · ");
-      for (const tab of plan.tabs || []) {
-        const s = tab.selection;
-        if (!s) continue;
-        out.push({
-          me: team.player || team.name,
-          opponent: opponent || "?",
-          event: ev.join(" · "),
-          round: fix(plan.name),
-          name: tab.name,
-          date: plan.date || "",
-          result: tab.result || "",
-          vod: tab.vod || plan.vod || "",
-          sel: {
-            me: { lead: s.me?.lead || [], back: s.me?.back || [] },
-            opp: { lead: s.opp?.lead || [], back: s.opp?.back || [] },
-          },
-          flow: tab.flow || [],
-          myPaste: team.paste || "",
-          oppPaste: plan.opponent?.paste || "",
-        });
+  const pairs = (data.teams || []).flatMap((t) => (t.plans || []).map((p) => [t, p]));
+  const eventOf = (p) => fix(p.opponent?.name).split(" · ").slice(1).join(" · ");
+  const defaultEvent = pairs.map(([, p]) => eventOf(p)).find(Boolean) || "";
+  const clean = (a) => (a || []).filter(Boolean);
+
+  for (const [team, plan] of pairs) {
+    const planName = fix(plan.name);
+    const oppName = fix(plan.opponent?.name);
+    const parts = planName.split(" - ").map((x) => x.trim());
+    let opponent = oppName.includes(" · ") ? oppName.split(" · ")[0] : "";
+    let archetype = "";
+    if (parts.length >= 3) { opponent = opponent || parts[1]; archetype = parts.slice(2).join(" - "); }
+    if (!opponent && /^(.+) vs (.+)$/.test(parts[1] || "")) opponent = parts[1].split(" vs ")[1];
+    if (!opponent) opponent = oppName.replace(/\s*-\s*$/, "") || "?";
+    const event = oppName.includes(" · ") ? eventOf(plan) : defaultEvent;
+
+    (plan.tabs || []).forEach((tab, i) => {
+      const s = tab.selection;
+      if (!s) return;
+      let name = tab.name || `Game ${i + 1}`, result = tab.result || "";
+      if (/victoire|d[ée]faite/i.test(name)) {   // onglets nommés d'après le résultat
+        result = result || (/victoire/i.test(name) ? "win" : "loss");
+        name = `Game ${i + 1}`;
       }
-    }
+      out.push({
+        me: team.player || team.name,
+        opponent, archetype, event, round: parts[0], name,
+        date: plan.date || "",
+        result,
+        vod: tab.vod || plan.vod || "",
+        sel: {
+          me: { lead: clean(s.me?.lead), back: clean(s.me?.back) },
+          opp: { lead: clean(s.opp?.lead), back: clean(s.opp?.back) },
+        },
+        flow: tab.flow || [],
+        myPaste: team.paste || "",
+        oppPaste: plan.opponent?.paste || "",
+      });
+    });
   }
   return out;
 }
@@ -55,7 +69,7 @@ function actionText(a) {
 function turnEl(node, t) {
   const col = (side, label) => {
     const c = el("div", { class: "col " + side }, el("h4", {}, label));
-    for (const a of node.actions.filter((x) => x.side === side)) {
+    for (const a of (node.actions || []).filter((x) => x.side === side)) {
       const txt = actionText(a);
       if (txt) c.append(el("p", {}, txt));
     }
@@ -102,7 +116,7 @@ function card(g) {
   const c = el("article", { class: `card ${g.result || "none"}` },
     el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")),
     el("div", { class: "info" },
-      el("p", { class: "players" }, `${g.me} vs ${g.opponent}`),
+      el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` (${g.archetype})` : "")),
       el("p", { class: "meta" }, [g.event, g.round, g.name, g.date].filter(Boolean).join(" · "))),
     el("div", { class: "act" }, el("span", { class: "verdict" }, verdict || "Résultat ?"), vod));
 
@@ -130,7 +144,7 @@ function matches(g) {
   const q = $("q").value.trim().toLowerCase();
   const r = $("result").value;
   return has("me") && has("opp") && (!r || g.result === r) &&
-    (!q || [g.me, g.opponent, g.event, g.round].join(" ").toLowerCase().includes(q));
+    (!q || [g.me, g.opponent, g.archetype, g.event, g.round].join(" ").toLowerCase().includes(q));
 }
 
 function render() {
