@@ -5,7 +5,8 @@ const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCa
 const disp = (n) => names[n] || n;
 const fix = (s = "") => s.replace(/Â·/g, "·").replace(/\s+/g, " ").trim();
 const spriteUrl = (n) =>
-  "https://play.pokemonshowdown.com/sprites/gen5/" + n.toLowerCase().replace(/[^a-z0-9-]/g, "") + ".png";
+  "https://play.pokemonshowdown.com/sprites/gen5/" +
+  n.toLowerCase().replace(/-mega-([xy])$/, "-mega$1").replace(/[^a-z0-9-]/g, "") + ".png";
 
 // "Floette-Eternal" -> "Floette", "Salamence-Mega" -> "Salamence", "Ho-Oh" reste "Ho-Oh"
 function base(n) {
@@ -33,6 +34,11 @@ function el(tag, attrs = {}, ...kids) {
 function icon(n, cls = "") {
   const img = el("img", { src: spriteUrl(n), alt: disp(base(n)), title: disp(base(n)), loading: "lazy" });
   if (cls) img.className = cls;
-  img.onerror = () => img.replaceWith(el("span", { class: "fallback" }, disp(base(n))));
+  let retried = false;
+  img.onerror = () => {
+    // sprite introuvable (ex. nouvelle méga) : on essaie l'espèce de base, puis le nom en texte
+    if (!retried && base(n) !== n) { retried = true; img.src = spriteUrl(base(n)); return; }
+    img.replaceWith(el("span", { class: "fallback" }, disp(base(n))));
+  };
   return img;
 }
