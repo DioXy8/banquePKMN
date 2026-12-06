@@ -46,8 +46,8 @@
         <label class="f">Adversaire<input id="pb" autocomplete="off"></label>
         <label class="f">Ronde<input id="rd" placeholder="Ronde 5, Top 8…" autocomplete="off"></label>
         <label class="f">Game<input id="gm" value="Game 1" autocomplete="off"></label>
-        <label class="f">Résultat du joueur
-          <select id="res"><option value="">Inconnu</option><option value="win">Victoire</option><option value="loss">Défaite</option></select>
+        <label class="f">Gagnant
+          <select id="res"><option value="">Non renseigné</option><option value="win">Joueur (mon côté)</option><option value="loss">Adversaire</option></select>
         </label>
         <label class="f">Début de la game<input id="time" placeholder="1:02:05" autocomplete="off"></label>
       </div>
@@ -56,7 +56,7 @@
 
     <section class="finder" aria-label="Pokémon de la game">
       <div class="panel">
-        <div class="phead"><h2>Pokémon du joueur</h2></div>
+        <div class="phead"><h2>Pokémon de l'équipe alliée</h2></div>
         <input id="me-q" type="search" placeholder="Tape un nom (FR ou EN)" autocomplete="off" aria-label="Chercher un Pokémon du joueur">
         <p class="sel-row" id="me-lead"></p><p class="sel-row" id="me-back"></p>
         <div id="me-grid" class="grid"></div>
@@ -79,6 +79,7 @@
   </main>
 
   <script src="names.js"></script>
+  <script src="legal.js"></script>
   <script src="common.js"></script>
   <script src="github.js"></script>
   <script src="add.js"></script>
