@@ -1,6 +1,6 @@
-/* Page "Importer" : reçoit un JSON (parseur / vgcplanner), laisse compléter, publie dans index.js. */
+/* Page "Importer" : reçoit un JSON (parseur "champions-replay" ou export vgcplanner), laisse compléter, publie dans index.js. */
 const imports = [];   // { name, data }
-const rows = [];      // { tab, plan, team, res, time }
+const rows = [];      // { kind, data, win, time, team?, plan?, tab? }
 
 function status(msg, ok) {
   const s = $("status");
@@ -16,38 +16,51 @@ function addData(text, name) {
   let obj;
   try { obj = JSON.parse(text); } catch (e) { throw new Error(`${name} : JSON invalide.`); }
   for (const o of Array.isArray(obj) ? obj : [obj]) {
-    if (!o || !Array.isArray(o.teams)) throw new Error(`${name} : format non reconnu (il faut un champ "teams").`);
+    if (!isReplay(o) && !(o && Array.isArray(o.teams))) throw new Error(`${name} : format non reconnu (ni « champions-replay », ni export vgcplanner).`);
     imports.push({ name, data: o });
   }
 }
 
-const stripT = (u) => u.replace(/([?&#])t=\d+s?&?/, "$1").replace(/[?&#]$/, "");
 const label = (a) => (a || []).filter(Boolean).map((n) => disp(base(n))).join(", ");
+const winSelect = (aName, bName, aVal, bVal, cur) => {
+  const s = el("select", { "aria-label": "Gagnant" },
+    el("option", { value: "" }, "Gagnant : non renseigné"), el("option", { value: aVal }, aName), el("option", { value: bVal }, bName));
+  s.value = cur || "";
+  return s;
+};
+const timeInput = (t0) => {
+  const i = el("input", { placeholder: "Début ex : 1:02:05", "aria-label": "Début de la game", autocomplete: "off" });
+  if (t0) i.value = fmt(t0);
+  return i;
+};
+const line = (title, sub, win, time) =>
+  el("div", { class: "grow" }, el("div", {}, el("p", { class: "lbl" }, title), el("p", { class: "hint" }, sub)), win, time);
 
 function refresh() {
   rows.length = 0;
   const box = $("rows");
   box.replaceChildren();
   for (const { data } of imports) {
-    for (const team of data.teams || []) for (const plan of team.plans || []) for (const [i, tab] of (plan.tabs || []).entries()) {
+    if (isReplay(data)) {
+      const g = normalize(data)[0];
+      const win = winSelect(g.me, g.opponent, "me", "opp", data.game?.winner);
+      const time = timeInput(startOf(g.vod));
+      rows.push({ kind: "replay", data, win, time });
+      box.append(line(`${g.me} vs ${g.opponent} · ${g.name}`, `${label(g.sel.me.lead)} vs ${label(g.sel.opp.lead)}`, win, time));
+      continue;
+    }
+    for (const team of data.teams || []) for (const plan of team.plans || []) for (const tab of plan.tabs || []) {
       if (!tab.selection) continue;
-      const res = el("select", { "aria-label": "Résultat" },
-        el("option", { value: "" }, "Résultat ?"), el("option", { value: "win" }, "Victoire"), el("option", { value: "loss" }, "Défaite"));
-      res.value = tab.result || "";
-      const time = el("input", { placeholder: "Début ex : 1:02:05", "aria-label": "Début de la game", autocomplete: "off" });
-      const t0 = startOf(tab.vod || plan.vod);
-      if (t0) time.value = fmt(t0);
-      rows.push({ tab, plan, team, res, time });
-      box.append(el("div", { class: "grow" },
-        el("div", {}, el("p", { class: "lbl" }, `${fix(plan.name)} · ${tab.name || "Game " + (i + 1)}`),
-          el("p", { class: "hint" }, `${label(tab.selection.me?.lead)} vs ${label(tab.selection.opp?.lead)}`)),
-        res, time));
+      const g = normalize({ ...data, teams: [{ ...team, plans: [{ ...plan, tabs: [tab] }] }] })[0];
+      const cur = g.winner && g.winner === g.me ? "win" : g.winner && g.winner === g.opponent ? "loss" : "";
+      const win = winSelect(g.me, g.opponent, "win", "loss", cur);
+      const time = timeInput(startOf(g.vod));
+      rows.push({ kind: "planner", data, team, plan, tab, win, time });
+      box.append(line(`${g.me} vs ${g.opponent} · ${g.name}`, `${label(g.sel.me.lead)} vs ${label(g.sel.opp.lead)}`, win, time));
     }
   }
   $("found").textContent = rows.length ? `${rows.length} game${rows.length > 1 ? "s" : ""} trouvée${rows.length > 1 ? "s" : ""}` : "Aucune game chargée.";
   $("publish").disabled = !rows.length;
-  const first = imports[0]?.data.teams?.[0];
-  if (first && !$("player").value && first.player) $("player").value = first.player;
 }
 
 async function handleFiles(files) {
@@ -80,25 +93,38 @@ $("publish").onclick = async () => {
     times.push(t);
   }
   const ev = $("ev").value.trim(), dt = $("dt").value, pl = $("player").value.trim(), op = $("opp").value.trim();
-  const plans = new Set(rows.map((r) => r.plan));
+  const plans = new Set(rows.filter((r) => r.kind === "planner").map((r) => r.plan));
 
   rows.forEach((r, i) => {
-    if (r.res.value) r.tab.result = r.res.value; else delete r.tab.result;
-    const b = url || stripT(r.tab.vod || r.plan.vod || "");
-    if (b && times[i] !== null) r.tab.vod = b + (b.includes("?") ? "&" : "?") + "t=" + times[i];
-    else if (url) r.tab.vod = url;
-    if (url) r.plan.vod = url;
-    if (ev) r.plan.event = ev;
-    if (dt) r.plan.date = dt;
-    if (pl) r.team.player = pl;
-    if (op && plans.size === 1) r.plan.opponentPlayer = op;
+    if (r.kind === "replay") {
+      const d = r.data;
+      d.game = d.game || {}; d.source = d.source || {}; d.players = d.players || {};
+      if (r.win.value) d.game.winner = r.win.value; else delete d.game.winner;
+      if (times[i] !== null) d.game.start = times[i];
+      if (vid) { d.source.id = vid; d.source.url = url; }
+      if (ev) d.source.title = ev;
+      if (dt) d.source.upload_date = dt.replace(/-/g, "");
+      if (pl) (d.players.me = d.players.me || {}).name = pl;
+      if (op) (d.players.opp = d.players.opp || {}).name = op;
+      return;
+    }
+    const { tab, plan, team, data } = r;
+    if (r.win.value) tab.result = r.win.value; else delete tab.result;
+    const info = data.analysis?.source || {};
+    const b = url || stripT(tab.vod || plan.vod || ytUrl(info.id, 0));
+    if (b && times[i] !== null) tab.vod = withT(b, times[i]);
+    else if (url) tab.vod = url;
+    if (url) plan.vod = url;
+    if (ev) plan.event = ev;
+    if (dt) plan.date = dt;
+    if (pl) team.player = pl;
+    if (op && plans.size === 1) plan.opponentPlayer = op;
   });
 
-  const teams = [...new Set(rows.map((r) => r.team))];
   $("publish").disabled = true;
   status("Publication…");
   try {
-    await appendTeams(teams, `import de ${rows.length} game${rows.length > 1 ? "s" : ""}`);
+    await appendExports(imports.map((i) => i.data), `import de ${rows.length} game${rows.length > 1 ? "s" : ""}`);
     status(`Publié : ${rows.length} game${rows.length > 1 ? "s" : ""}. Visible sur le site dans environ une minute.`, true);
     imports.length = 0;
     refresh();
