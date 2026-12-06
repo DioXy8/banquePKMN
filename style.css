@@ -53,8 +53,6 @@ input[type="search"], select {
   background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line);
   border-radius: 8px; padding: .6rem .9rem;
 }
-.card.win { border-left-color: var(--win); }
-.card.loss { border-left-color: var(--loss); }
 .teams { display: grid; gap: .15rem; }
 .team { display: flex; }
 .team img, .team .fallback { width: 40px; height: 40px; object-fit: contain; opacity: .45; border-radius: 6px; }
@@ -66,8 +64,6 @@ input[type="search"], select {
 .meta { margin: 0; color: var(--muted); font-size: .9rem; }
 .act { display: grid; justify-items: end; gap: .3rem; }
 .verdict { font: 700 .95rem "Archivo", sans-serif; color: var(--muted); }
-.win .verdict { color: var(--win); }
-.loss .verdict { color: var(--loss); }
 .open { background: var(--accent); color: #fff; text-decoration: none; font-weight: 600; padding: .35rem .8rem; border-radius: 6px; }
 .open:hover { filter: brightness(1.1); }
 .novod { color: var(--muted); font-size: .85rem; }
@@ -80,8 +76,8 @@ input[type="search"], select {
 .turn p { margin: 0 0 .15rem; }
 .turn h4 { margin: 0 0 .2rem; font-size: .8rem; color: var(--muted); font-weight: 600; }
 .tn { font: 700 .95rem "Archivo", sans-serif; }
-.col.me h4 { color: var(--win); }
-.col.opp h4 { color: var(--loss); }
+.col.me h4 { color: var(--accent); }
+.col.opp h4 { color: #e0a43c; }
 .tnote { grid-column: 2 / -1; color: var(--muted); font-style: italic; }
 .branch { margin: .5rem 0 0 .75rem; padding-left: .75rem; border-left: 3px solid var(--accent); }
 .bl { margin: 0; font-weight: 600; color: var(--accent); }
@@ -163,3 +159,11 @@ button.open { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
 .copy:hover { color: var(--ink); border-color: var(--accent); }
 .vgames { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .9rem .6rem; }
 .vgames:empty { display: none; }
+
+/* ---- neutre : gagnant par nom, tours cliquables ---- */
+.filters { grid-template-columns: 2fr 1fr auto; }
+.winner { margin: 0; color: var(--muted); font-size: .9rem; }
+.tcbtn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font: 700 .95rem "Archivo", sans-serif; display: grid; justify-items: start; }
+.tcbtn small { font: 400 .7rem "Source Sans 3", sans-serif; color: var(--muted); }
+.tcbtn:hover small { color: var(--ink); }
+@media (max-width: 46rem) { .filters { grid-template-columns: 1fr; } }
