@@ -1,53 +1,8 @@
-/* Données : stuttgart.js et live.js remplissent window.VGC_EXPORTS ; utilitaires dans common.js. */
+/* Données : index.js remplit window.VGC_EXPORTS ; utilitaires dans common.js. */
 const state = { me: [], opp: [] };
 
 /* ---------- données ---------- */
-function normalize(data) {
-  const out = [];
-  const pairs = (data.teams || []).flatMap((t) => (t.plans || []).map((p) => [t, p]));
-  const eventOf = (p) => fix(p.opponent?.name).split(" · ").slice(1).join(" · ");
-  const defaultEvent = pairs.map(([, p]) => eventOf(p)).find(Boolean) || "";
-  const clean = (a) => (a || []).filter(Boolean);
-
-  for (const [team, plan] of pairs) {
-    const planName = fix(plan.name);
-    const oppName = fix(plan.opponent?.name);
-    const parts = planName.split(" - ").map((x) => x.trim());
-    let opponent = oppName.includes(" · ") ? oppName.split(" · ")[0] : "";
-    let archetype = "";
-    if (parts.length >= 3) { opponent = opponent || parts[1]; archetype = parts.slice(2).join(" - "); }
-    if (!opponent && /^(.+) vs (.+)$/.test(parts[1] || "")) opponent = parts[1].split(" vs ")[1];
-    if (!opponent) opponent = oppName.replace(/\s*-\s*$/, "") || "?";
-    const event = oppName.includes(" · ") ? eventOf(plan) : defaultEvent;
-
-    (plan.tabs || []).forEach((tab, i) => {
-      const s = tab.selection;
-      if (!s) return;
-      let name = tab.name || `Game ${i + 1}`, result = tab.result || "";
-      if (/victoire|d[ée]faite/i.test(name)) {   // onglets nommés d'après le résultat
-        result = result || (/victoire/i.test(name) ? "win" : "loss");
-        name = `Game ${i + 1}`;
-      }
-      out.push({
-        me: team.player || team.name,
-        opponent, archetype, event, round: parts[0], name,
-        date: plan.date || "",
-        result,
-        vod: tab.vod || plan.vod || "",
-        sel: {
-          me: { lead: clean(s.me?.lead), back: clean(s.me?.back) },
-          opp: { lead: clean(s.opp?.lead), back: clean(s.opp?.back) },
-        },
-        flow: tab.flow || [],
-        myPaste: team.paste || "",
-        oppPaste: plan.opponent?.paste || "",
-      });
-    });
-  }
-  return out;
-}
-
-const games = (window.VGC_EXPORTS || []).flatMap(normalize).sort((a, b) => b.date.localeCompare(a.date));
+const games = (window.VGC_EXPORTS || []).flatMap(normalize).map((g, i) => ({ ...g, i }));
 const speciesOf = (side) =>
   [...new Set(games.flatMap((g) => [...g.sel[side].lead, ...g.sel[side].back]).map(base))]
     .sort((a, b) => disp(a).localeCompare(disp(b), "fr"));
@@ -106,19 +61,31 @@ function teamRow(g, side) {
   return row;
 }
 
+function thumb(g) {
+  const id = parseId(g.vod);
+  if (!id) return el("div", { class: "thumb none" }, "Pas de VOD");
+  const b = el("button", { type: "button", class: "thumb", "aria-label": "Regarder la VOD" },
+    el("img", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy" }),
+    el("span", { class: "play" }, "▶"));
+  if (startOf(g.vod)) b.append(el("span", { class: "tc" }, timecode(g.vod)));
+  b.onclick = () => openViewer(g);
+  return b;
+}
+
 function card(g) {
   const verdict = { win: "Victoire", loss: "Défaite" }[g.result];
-  const vod = g.vod
-    ? el("a", { class: "open", href: g.vod, target: "_blank", rel: "noopener" },
-        "Regarder" + (timecode(g.vod) ? " à " + timecode(g.vod) : ""))
+  const watch = parseId(g.vod)
+    ? el("button", { type: "button", class: "open" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
     : el("span", { class: "novod" }, "VOD à ajouter");
+  if (parseId(g.vod)) watch.onclick = () => openViewer(g);
 
   const c = el("article", { class: `card ${g.result || "none"}` },
+    thumb(g),
     el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")),
     el("div", { class: "info" },
       el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` (${g.archetype})` : "")),
       el("p", { class: "meta" }, [g.event, g.round, g.name, g.date].filter(Boolean).join(" · "))),
-    el("div", { class: "act" }, el("span", { class: "verdict" }, verdict || "Résultat ?"), vod));
+    el("div", { class: "act" }, el("span", { class: "verdict" }, verdict || "Résultat ?"), watch));
 
   if (g.flow.length) {
     const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
@@ -134,6 +101,18 @@ function card(g) {
   return c;
 }
 
+/* ---------- lecteur intégré ---------- */
+function openViewer(g) {
+  $("viewer-title").textContent = `${g.me} vs ${g.opponent} · ${g.name}`;
+  $("viewer-frame").src = `https://www.youtube-nocookie.com/embed/${parseId(g.vod)}?start=${startOf(g.vod)}&autoplay=1&rel=0`;
+  $("viewer-yt").href = g.vod;
+  $("viewer").hidden = false;
+}
+function closeViewer() { $("viewer").hidden = true; $("viewer-frame").src = "about:blank"; }
+$("viewer-close").onclick = closeViewer;
+$("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) closeViewer(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeViewer(); });
+
 /* ---------- recherche ---------- */
 function matches(g) {
   const lead = $("leadOnly").checked;
@@ -147,13 +126,20 @@ function matches(g) {
     (!q || [g.me, g.opponent, g.archetype, g.event, g.round].join(" ").toLowerCase().includes(q));
 }
 
-function render() {
-  const out = games.filter(matches);
-  $("list").replaceChildren(...out.map(card));
+const PAGE = 40;
+let shown = PAGE;
+function render(reset = true) {
+  if (reset) shown = PAGE;
+  const asc = $("sort").value === "asc";
+  const out = games.filter(matches).sort((a, b) =>
+    (asc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) || a.i - b.i);
+  $("list").replaceChildren(...out.slice(0, shown).map(card));
+  $("more").hidden = out.length <= shown;
+  $("more").textContent = `Afficher plus (${out.length - shown} restantes)`;
   $("empty").hidden = out.length > 0;
   $("empty").textContent = games.length
     ? "Aucune game ne correspond. Retire un Pokémon ou un filtre."
-    : "Aucune game chargée : names.js, stuttgart.js et live.js doivent être à côté de index.html sur GitHub.";
+    : "Aucune game chargée : index.js (et names.js) doivent être à côté de index.html sur GitHub, avec au moins un export dedans.";
   const w = out.filter((g) => g.result === "win").length;
   const l = out.filter((g) => g.result === "loss").length;
   $("count").textContent = out.length
@@ -209,5 +195,6 @@ for (const side of ["me", "opp"]) {
   $(side + "-clear").onclick = () => { state[side] = []; input.value = ""; drawPicker(side); render(); };
   drawPicker(side);
 }
-for (const id of ["q", "result", "leadOnly"]) $(id).addEventListener("input", render);
+for (const id of ["q", "result", "leadOnly", "sort"]) $(id).addEventListener("input", () => render());
+$("more").onclick = () => { shown += PAGE; render(false); };
 render();
