@@ -16,7 +16,15 @@ $("gh-save").onclick = () => {
   localStorage.setItem("vgc-gh", JSON.stringify({
     repo: $("gh-repo").value.trim(), branch: $("gh-branch").value.trim() || "main", token: $("gh-token").value.trim(),
   }));
-  showCfg();
+  // les options du gagnant portent le nom des joueurs
+function winnerNames() {
+  $("res").options[1].textContent = $("pa").value.trim() || "Joueur (mon côté)";
+  $("res").options[2].textContent = $("pb").value.trim() || "Adversaire";
+}
+$("pa").addEventListener("input", winnerNames);
+$("pb").addEventListener("input", winnerNames);
+winnerNames();
+showCfg();
   status("Réglages enregistrés.", true);
 };
 
@@ -135,4 +143,12 @@ $("save").onclick = async () => {
   }
 };
 
+// les options du gagnant portent le nom des joueurs
+function winnerNames() {
+  $("res").options[1].textContent = $("pa").value.trim() || "Joueur (mon côté)";
+  $("res").options[2].textContent = $("pb").value.trim() || "Adversaire";
+}
+$("pa").addEventListener("input", winnerNames);
+$("pb").addEventListener("input", winnerNames);
+winnerNames();
 showCfg();
