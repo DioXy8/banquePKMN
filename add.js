@@ -1,11 +1,9 @@
-/* Page "Ajouter" : enregistre les games dans data/live.js via l'API GitHub (pas de commande). */
+/* Page "Ajouter" : enregistre les games dans index.js via l'API GitHub (pas de commande). */
 const sel = { me: { lead: [], back: [] }, opp: { lead: [], back: [] } };
 const ALL = Object.keys(names).sort((x, y) => disp(x).localeCompare(disp(y), "fr"));
-const PATH = "live.js";
 let player = null, videoId = "";
 
 /* ---------- réglages GitHub ---------- */
-const cfg = () => { try { return JSON.parse(localStorage.getItem("vgc-gh") || "{}"); } catch { return {}; } };
 function showCfg() {
   const c = cfg();
   $("gh-repo").value = c.repo || "DioXy8/banquePKMN";
@@ -29,10 +27,6 @@ function status(msg, ok) {
 }
 
 /* ---------- vidéo YouTube ---------- */
-const parseId = (u) => {
-  const m = /(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/.exec(u) || /^([A-Za-z0-9_-]{11})$/.exec(u.trim());
-  return m ? m[1] : "";
-};
 function makePlayer() {
   if (player) { player.loadVideoById(videoId); return; }
   player = new YT.Player("player", { videoId, width: "100%", height: "100%" });
@@ -51,15 +45,6 @@ $("grab").onclick = () => {
   const t = Math.floor(player.getCurrentTime());
   $("time").value = fmt(t);
 };
-const fmt = (t) => {
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
-  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
-};
-function parseTime(str) {
-  const p = str.trim().split(":").map(Number);
-  if (!p.length || p.length > 3 || p.some((x) => !Number.isFinite(x) || x < 0)) return null;
-  return p.reduce((a, x) => a * 60 + x, 0);
-}
 
 /* ---------- choix des Pokémon : lead -> derrière -> retiré ---------- */
 const stateOf = (side, n) => (sel[side].lead.includes(n) ? "lead" : sel[side].back.includes(n) ? "back" : "");
@@ -107,44 +92,6 @@ for (const side of ["me", "opp"]) {
   draw(side);
 }
 
-/* ---------- écriture dans le dépôt GitHub ---------- */
-const dec = (b64) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
-const enc = (s) => { let bin = ""; new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b))); return btoa(bin); };
-const wrap = (data) => "(window.VGC_EXPORTS = window.VGC_EXPORTS || []).push(" + JSON.stringify(data, null, 1) + ");\n";
-
-function gh(init = {}) {
-  const c = cfg();
-  const url = `https://api.github.com/repos/${c.repo}/contents/${PATH}` + (init.method === "PUT" ? "" : `?ref=${encodeURIComponent(c.branch || "main")}`);
-  return fetch(url, { ...init, headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json" } });
-}
-async function why(r) {
-  if (r.status === 401) return "Jeton refusé (expiré ou mal copié).";
-  if (r.status === 403) return "Droits insuffisants : le jeton doit avoir « Contents : Read and write » sur ce dépôt.";
-  if (r.status === 404) return "Dépôt ou branche introuvable (vérifie le nom et les droits du jeton).";
-  try { return (await r.json()).message || "Erreur GitHub " + r.status; } catch { return "Erreur GitHub " + r.status; }
-}
-async function append(entry, label) {
-  const c = cfg();
-  for (let i = 0; i < 2; i++) {
-    const r = await gh();
-    let data = { format: "vgc-gameplan-planner", version: 2, regulation: "", teams: [] }, sha;
-    if (r.ok) {
-      const j = await r.json();
-      sha = j.sha;
-      const m = /push\(([\s\S]*)\);\s*$/.exec(dec(j.content));
-      if (!m) throw new Error("live.js illisible.");
-      data = JSON.parse(m[1]);
-    } else if (r.status !== 404) throw new Error(await why(r));
-    data.teams.push(entry);
-    const body = { message: "Ajout : " + label, content: enc(wrap(data)), branch: c.branch || "main" };
-    if (sha) body.sha = sha;
-    const p = await gh({ method: "PUT", body: JSON.stringify(body) });
-    if (p.ok) return;
-    if (p.status !== 409 && p.status !== 422) throw new Error(await why(p));
-  }
-  throw new Error("Le fichier a changé entre-temps, réessaie.");
-}
-
 $("save").onclick = async () => {
   const c = cfg();
   if (!c.repo || !c.token) return status("Renseigne d'abord le dépôt et le jeton GitHub (étape 1).", false);
@@ -173,7 +120,7 @@ $("save").onclick = async () => {
   $("save").disabled = true;
   status("Enregistrement…");
   try {
-    await append(entry, `${a} vs ${b} (${gm})`);
+    await appendTeams([entry], `${a} vs ${b} (${gm})`);
     status("Ajouté. Visible sur le site dans environ une minute.", true);
     $("done").append(el("li", {}, `${a} vs ${b} · ${gm} · ${fmt(t)}`));
     sel.me = { lead: [], back: [] }; sel.opp = { lead: [], back: [] };
