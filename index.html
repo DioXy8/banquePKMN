@@ -19,8 +19,8 @@
 
     <section class="finder" aria-label="Matchup">
       <div class="panel" id="me-panel">
-        <div class="phead"><h2>Mes Pokémon</h2><button type="button" class="clear" id="me-clear">Effacer</button></div>
-        <input id="me-q" type="search" placeholder="Tape un nom (FR ou EN) puis clique le portrait" aria-label="Chercher mes Pokémon" autocomplete="off">
+        <div class="phead"><h2>Pokémon de l'équipe alliée</h2><button type="button" class="clear" id="me-clear">Effacer</button></div>
+        <input id="me-q" type="search" placeholder="Tape un nom (FR ou EN) puis clique le portrait" aria-label="Chercher un Pokémon de l'équipe alliée" autocomplete="off">
         <div id="me-sel" class="chips"></div>
         <div id="me-grid" class="grid"></div>
       </div>
@@ -60,11 +60,13 @@
         <a id="viewer-yt" target="_blank" rel="noopener">Ouvrir sur YouTube</a>
         <button type="button" class="clear" id="viewer-close">Fermer ✕</button>
       </div>
+      <div id="viewer-games" class="vgames"></div>
       <div class="vframe"><iframe id="viewer-frame" title="Lecteur YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
     </div>
   </div>
 
   <script src="names.js"></script>
+  <script src="legal.js"></script>
   <script src="index.js"></script>
   <script src="common.js"></script>
   <script src="app.js"></script>
