@@ -14,8 +14,9 @@ function actionText(a) {
   let s = a.kind === "switch"
     ? `${a.mon} ⇄ ${a.target}`
     : `${a.mon}${a.kind === "mega" ? " (méga)" : ""} : ${a.move}${a.target ? " → " + a.target : ""}`;
+  if (a.pivot) s += ` (pivot : ${a.pivot})`;
   for (const [t, v] of Object.entries(a.outcome?.targets || {})) {
-    const bits = [...(v.effects || []), v.crit ? "crit" : ""].filter(Boolean);
+    const bits = [...(v.effects || []), v.crit ? "crit" : "", v.hp === 0 ? "KO" : v.hp != null ? v.hp + " %" : ""].filter(Boolean);
     if (bits.length) s += ` [${t} : ${bits.join(", ")}]`;
   }
   return s;
@@ -30,7 +31,12 @@ function turnEl(node, t, who) {
     }
     return c;
   };
-  const box = el("div", { class: "turn" }, el("span", { class: "tn" }, "T" + t), col("me", who.me), col("opp", who.opp));
+  const hasT = node.start != null && who.jump;
+  const tn = hasT
+    ? el("button", { type: "button", class: "tn tcbtn", title: "Voir ce tour dans la vidéo" }, "T" + t, el("small", {}, fmt(Math.floor(node.start))))
+    : el("span", { class: "tn" }, "T" + t);
+  if (hasT) tn.onclick = () => who.jump(Math.floor(node.start), "T" + t);
+  const box = el("div", { class: "turn" }, tn, col("me", who.me), col("opp", who.opp));
   const extra = [node.title, node.note].filter(Boolean).join(" — ");
   if (extra) box.append(el("p", { class: "tnote" }, extra));
   return box;
@@ -74,6 +80,7 @@ function thumb(g) {
 
 // JSON de CETTE game : l'export d'origine réduit à l'équipe, au match et à l'onglet de la game
 function gameJson(g) {
+  if (g.src.kind === "replay") return g.src.raw;
   const { data, team, plan, tab } = g.src;
   return {
     format: data.format || "vgc-gameplan-planner", version: data.version || 2, regulation: data.regulation || "",
@@ -88,7 +95,6 @@ async function copyJson(g, btn) {
 }
 
 function card(g) {
-  const verdict = { win: "Victoire", loss: "Défaite" }[g.result];
   const watch = parseId(g.vod)
     ? el("button", { type: "button", class: "open" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
     : el("span", { class: "novod" }, "VOD à ajouter");
@@ -96,20 +102,22 @@ function card(g) {
   const copy = el("button", { type: "button", class: "copy" }, "Copier le JSON");
   copy.onclick = () => copyJson(g, copy);
 
-  const c = el("article", { class: `card ${g.result || "none"}` },
-    thumb(g),
+  const info = el("div", { class: "info" },
+    el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` (${g.archetype})` : "")),
+    el("p", { class: "meta" }, [g.channel, g.event, g.round, g.name, g.date].filter(Boolean).join(" · ")));
+  if (g.winner) info.append(el("p", { class: "winner" }, "Gagnant : " + g.winner));
+
+  const c = el("article", { class: "card" }, thumb(g),
     el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")),
-    el("div", { class: "info" },
-      el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` (${g.archetype})` : "")),
-      el("p", { class: "meta" }, [g.event, g.round, g.name + (g.score ? ` · match ${g.score}` : ""), g.date].filter(Boolean).join(" · "))),
-    el("div", { class: "act" }, el("span", { class: "verdict" }, verdict || "Résultat ?"), watch, copy));
+    info, el("div", { class: "act" }, watch, copy));
 
   if (g.flow.length) {
     const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
     plan.addEventListener("toggle", () => {
       if (!plan.open || plan.dataset.done) return;
       plan.dataset.done = "1";
-      g.flow.forEach((n) => plan.append(chain(n, 1, { me: g.me, opp: g.opponent })));
+      const who = { me: g.me, opp: g.opponent, jump: parseId(g.vod) ? (sec, label) => jumpTo(g, sec, label) : null };
+      g.flow.forEach((n) => plan.append(chain(n, 1, who)));
       plan.append(el("details", { class: "sets" }, el("summary", {}, "Sets"),
         el("pre", {}, `${g.me}\n\n` + g.myPaste), el("pre", {}, `${g.opponent}\n\n` + g.oppPaste)));
     });
@@ -134,6 +142,10 @@ function loadVideo(g) {
     return b;
   }) : []));
 }
+function jumpTo(g, sec, label) {
+  loadVideo({ ...g, vod: withT(g.vod, sec), name: `${g.name} · ${label}` });
+  $("viewer").hidden = false;
+}
 function openViewer(g) { loadVideo(g); $("viewer").hidden = false; }
 function closeViewer() { $("viewer").hidden = true; $("viewer-frame").src = "about:blank"; }
 $("viewer-close").onclick = closeViewer;
@@ -148,9 +160,7 @@ function matches(g) {
     return state[side].every((w) => p.includes(w));
   };
   const q = $("q").value.trim().toLowerCase();
-  const r = $("result").value;
-  return has("me") && has("opp") && (!r || g.result === r) &&
-    (!q || [g.me, g.opponent, g.archetype, g.event, g.round].join(" ").toLowerCase().includes(q));
+  return has("me") && has("opp") && (!q || [g.me, g.opponent, g.archetype, g.event, g.round].join(" ").toLowerCase().includes(q));
 }
 
 const PAGE = 40;
@@ -167,11 +177,7 @@ function render(reset = true) {
   $("empty").textContent = games.length
     ? "Aucune game ne correspond. Retire un Pokémon ou un filtre."
     : "Aucune game chargée : index.js (et names.js) doivent être à côté de index.html sur GitHub, avec au moins un export dedans.";
-  const w = out.filter((g) => g.result === "win").length;
-  const l = out.filter((g) => g.result === "loss").length;
-  $("count").textContent = out.length
-    ? `${out.length} game${out.length > 1 ? "s" : ""}` + (w + l ? ` · ${w} victoire${w > 1 ? "s" : ""}, ${l} défaite${l > 1 ? "s" : ""}` : "")
-    : "";
+  $("count").textContent = out.length ? `${out.length} game${out.length > 1 ? "s" : ""}` : "";
 }
 
 /* ---------- sélecteur de Pokémon (portraits) ---------- */
@@ -219,6 +225,6 @@ for (const side of ["me", "opp"]) {
   $(side + "-clear").onclick = () => { state[side] = []; input.value = ""; drawPicker(side); render(); };
   drawPicker(side);
 }
-for (const id of ["q", "result", "leadOnly", "sort"]) $(id).addEventListener("input", () => render());
+for (const id of ["q", "leadOnly", "sort"]) $(id).addEventListener("input", () => render());
 $("more").onclick = () => { shown += PAGE; render(false); };
 render();
