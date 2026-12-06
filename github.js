@@ -17,10 +17,9 @@ async function why(r) {
   try { return (await r.json()).message || "Erreur GitHub " + r.status; } catch { return "Erreur GitHub " + r.status; }
 }
 
-// Ajoute un export (format vgcplanner) à la liste de index.js, en gardant l'en-tête et les exports existants
-async function appendTeams(teams, label) {
+// Ajoute des exports (n'importe quel format accepté) à la liste de index.js, en gardant l'en-tête et les exports existants
+async function appendExports(entries, label) {
   const c = cfg();
-  const entry = { format: "vgc-gameplan-planner", version: 2, regulation: "", teams };
   for (let i = 0; i < 2; i++) {
     const r = await gh();
     let head = HEADER, list = [], sha;
@@ -33,7 +32,7 @@ async function appendTeams(teams, label) {
       head = m[1];
       try { list = JSON.parse(m[2]); } catch (e) { throw new Error("index.js n'est pas du JSON valide (virgule en trop ou commentaire dans la liste ?)."); }
     } else if (r.status !== 404) throw new Error(await why(r));
-    list.push(entry);
+    list.push(...entries);
     const text = head + "window.VGC_EXPORTS = [\n" + list.map((e) => JSON.stringify(e)).join(",\n") + "\n];\n";
     const body = { message: "Ajout : " + label, content: enc(text), branch: c.branch || "main" };
     if (sha) body.sha = sha;
@@ -43,3 +42,7 @@ async function appendTeams(teams, label) {
   }
   throw new Error("Le fichier a changé entre-temps, réessaie.");
 }
+
+// Raccourci : ajoute des "teams" au format vgcplanner
+const appendTeams = (teams, label) =>
+  appendExports([{ format: "vgc-gameplan-planner", version: 2, regulation: "", teams }], label);
