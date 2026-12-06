@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VGC Replays · importer un JSON</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Importer</span><a class="nav" href="index.html">Matchups</a><a class="nav" href="add.html">Ajouter une game</a></div>
+  </header>
+
+  <main class="wrap">
+    <h1>Importer un JSON</h1>
+    <p class="hint">Sortie du parseur ou export vgcplanner. Tu complètes la vidéo, le résultat et le temps de chaque game, puis tu publies.</p>
+
+    <section class="card-box">
+      <h2>1. Fichier</h2>
+      <label class="drop" id="drop">
+        <strong>Glisse un ou plusieurs fichiers .json ici</strong><span>ou clique pour les choisir</span>
+        <input id="file" type="file" accept=".json,application/json" multiple>
+      </label>
+      <label class="f">Ou colle le JSON
+        <textarea id="paste" placeholder='{"format":"vgc-gameplan-planner", ...}'></textarea>
+      </label>
+      <div><button type="button" class="btn alt" id="read-paste">Lire le JSON collé</button></div>
+    </section>
+
+    <section class="card-box">
+      <h2>2. Infos communes <span class="hint">(optionnel : laisse vide pour garder celles du fichier)</span></h2>
+      <div class="row2">
+        <label class="f">Lien YouTube<input id="video" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label>
+        <label class="f">Joueur<input id="player" autocomplete="off"></label>
+        <label class="f">Adversaire (seulement si un seul match)<input id="opp" autocomplete="off"></label>
+        <label class="f">Événement<input id="ev" placeholder="Nice Regionals 2027" autocomplete="off"></label>
+        <label class="f">Date<input id="dt" type="date"></label>
+      </div>
+    </section>
+
+    <section class="card-box">
+      <h2>3. Games <span id="found" class="hint">Aucune game chargée.</span></h2>
+      <div id="rows"></div>
+    </section>
+
+    <div class="card-box">
+      <p class="hint" id="gh-state"></p>
+      <div><button type="button" class="btn" id="publish" disabled>Publier dans la banque</button> <button type="button" class="btn alt" id="reset">Vider</button></div>
+      <p id="status" class="status" aria-live="polite"></p>
+    </div>
+  </main>
+
+  <script src="names.js"></script>
+  <script src="common.js"></script>
+  <script src="github.js"></script>
+  <script src="import.js"></script>
+</body>
+</html>
