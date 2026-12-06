@@ -1,87 +1,138 @@
-<!doctype html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VGC Replays · ajouter une game</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-</head>
-<body>
-  <header class="top">
-    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Ajouter</span><a class="nav" href="index.html">Matchups</a><a class="nav" href="import.html">Importer un JSON</a></div>
-  </header>
+/* Page "Ajouter" : enregistre les games dans index.js via l'API GitHub (pas de commande). */
+const sel = { me: { lead: [], back: [] }, opp: { lead: [], back: [] } };
+const POOL = [...(window.VGC_LEGAL || Object.keys(names))].sort((x, y) => disp(x).localeCompare(disp(y), "fr"));
+let player = null, videoId = "";
 
-  <main class="wrap">
-    <h1>Ajouter une game</h1>
+/* ---------- réglages GitHub ---------- */
+function showCfg() {
+  const c = cfg();
+  $("gh-repo").value = c.repo || "DioXy8/banquePKMN";
+  $("gh-branch").value = c.branch || "main";
+  $("gh-token").value = c.token || "";
+  $("gh-state").textContent = c.repo && c.token ? "· connecté à " + c.repo : "· à renseigner une fois";
+  $("gh-box").open = !(c.repo && c.token);
+}
+$("gh-save").onclick = () => {
+  localStorage.setItem("vgc-gh", JSON.stringify({
+    repo: $("gh-repo").value.trim(), branch: $("gh-branch").value.trim() || "main", token: $("gh-token").value.trim(),
+  }));
+  showCfg();
+  status("Réglages enregistrés.", true);
+};
 
-    <details class="card-box" id="gh-box">
-      <summary><strong>1. Connexion GitHub</strong> <span id="gh-state" class="hint"></span></summary>
-      <div class="row2">
-        <label class="f">Dépôt (compte/nom)<input id="gh-repo" placeholder="DioXy8/mon-repo" autocomplete="off"></label>
-        <label class="f">Branche<input id="gh-branch" value="main" autocomplete="off"></label>
-        <label class="f">Jeton GitHub<input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
-      </div>
-      <p class="hint">Jeton « fine-grained » limité à ce dépôt, droit <em>Contents : Read and write</em>. Il reste dans ton navigateur uniquement.</p>
-      <div><button type="button" class="btn alt" id="gh-save">Enregistrer</button></div>
-    </details>
+function status(msg, ok) {
+  const s = $("status");
+  s.textContent = msg;
+  s.className = "status " + (ok === true ? "good" : ok === false ? "bad" : "");
+}
 
-    <section class="card-box">
-      <h2>2. Vidéo</h2>
-      <div class="row2">
-        <label class="f">Lien YouTube<input id="yt-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label>
-        <label class="f">Événement<input id="ev" placeholder="Nice Regionals 2027" autocomplete="off"></label>
-        <label class="f">Date<input id="dt" type="date"></label>
-      </div>
-      <div><button type="button" class="btn" id="yt-load">Charger la vidéo</button></div>
-      <div class="player-box" id="player-box" hidden><div id="player"></div></div>
-    </section>
+/* ---------- vidéo YouTube ---------- */
+function makePlayer() {
+  if (player) { player.loadVideoById(videoId); return; }
+  player = new YT.Player("player", { videoId, width: "100%", height: "100%" });
+}
+$("yt-load").onclick = () => {
+  videoId = parseId($("yt-url").value);
+  if (!videoId) return status("Lien YouTube non reconnu.", false);
+  $("player-box").hidden = false;
+  status("");
+  if (window.YT && YT.Player) return makePlayer();
+  window.onYouTubeIframeAPIReady = makePlayer;
+  document.head.append(el("script", { src: "https://www.youtube.com/iframe_api" }));
+};
+$("grab").onclick = () => {
+  if (!player || !player.getCurrentTime) return status("Charge d'abord la vidéo (depuis le site en ligne, pas en double-clic).", false);
+  const t = Math.floor(player.getCurrentTime());
+  $("time").value = fmt(t);
+};
 
-    <section class="card-box">
-      <h2>3. La game</h2>
-      <div class="row2">
-        <label class="f">Joueur (mon côté)<input id="pa" autocomplete="off"></label>
-        <label class="f">Adversaire<input id="pb" autocomplete="off"></label>
-        <label class="f">Ronde<input id="rd" placeholder="Ronde 5, Top 8…" autocomplete="off"></label>
-        <label class="f">Game<input id="gm" value="Game 1" autocomplete="off"></label>
-        <label class="f">Résultat du joueur
-          <select id="res"><option value="">Inconnu</option><option value="win">Victoire</option><option value="loss">Défaite</option></select>
-        </label>
-        <label class="f">Début de la game<input id="time" placeholder="1:02:05" autocomplete="off"></label>
-      </div>
-      <div><button type="button" class="btn alt" id="grab">Prendre le temps actuel de la vidéo</button></div>
-    </section>
+/* ---------- choix des Pokémon : lead -> derrière -> retiré ---------- */
+const stateOf = (side, n) => (sel[side].lead.includes(n) ? "lead" : sel[side].back.includes(n) ? "back" : "");
+function cycle(side, n) {
+  const s = sel[side];
+  if (s.lead.includes(n)) { s.lead = s.lead.filter((x) => x !== n); s.back.push(n); }
+  else if (s.back.includes(n)) s.back = s.back.filter((x) => x !== n);
+  else if (s.lead.length < 2) s.lead.push(n);
+  else s.back.push(n);
+  draw(side);
+}
+function candidates(side) {
+  const q = norm($(side + "-q").value);
+  if (!q) return POOL;
+  const list = POOL.filter((n) => norm(n).includes(q) || norm(disp(n)).includes(q));
+  const exact = list.find((n) => norm(n) === q || norm(disp(n)) === q);
+  return exact ? [exact, ...list.filter((n) => n !== exact)] : list;
+}
+function draw(side) {
+  const tiles = candidates(side).map((n) => {
+    const st = stateOf(side, n);
+    const b = el("button", { type: "button", class: "tile " + st, title: n }, icon(n), el("span", {}, disp(n)));
+    b.onclick = () => cycle(side, n);
+    return b;
+  });
+  $(side + "-grid").replaceChildren(...(tiles.length ? tiles : [el("p", { class: "none" }, "Aucun Pokémon de ce nom")]));
+  for (const k of ["lead", "back"]) {
+    const row = $(`${side}-${k}`);
+    row.replaceChildren(k === "lead" ? "Leads : " : "Derrière : ", ...sel[side][k].map((n) => {
+      const c = el("button", { type: "button", class: "chip " + (k === "lead" ? "lead" : ""), "aria-label": "Retirer " + disp(n) }, disp(n) + " ×");
+      c.onclick = () => { sel[side][k] = sel[side][k].filter((x) => x !== n); draw(side); };
+      return c;
+    }));
+  }
+}
+for (const side of ["me", "opp"]) {
+  const input = $(side + "-q");
+  input.addEventListener("input", () => draw(side));
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const first = candidates(side)[0];
+    if (first && !stateOf(side, first)) { cycle(side, first); input.value = ""; draw(side); }
+  });
+  draw(side);
+}
 
-    <section class="finder" aria-label="Pokémon de la game">
-      <div class="panel">
-        <div class="phead"><h2>Pokémon de l'équipe alliée</h2></div>
-        <input id="me-q" type="search" placeholder="Tape un nom (FR ou EN)" autocomplete="off" aria-label="Chercher un Pokémon du joueur">
-        <p class="sel-row" id="me-lead"></p><p class="sel-row" id="me-back"></p>
-        <div id="me-grid" class="grid"></div>
-      </div>
-      <div class="vs" aria-hidden="true">VS</div>
-      <div class="panel">
-        <div class="phead"><h2>Pokémon adverses</h2></div>
-        <input id="opp-q" type="search" placeholder="Tape un nom (FR ou EN)" autocomplete="off" aria-label="Chercher un Pokémon adverse">
-        <p class="sel-row" id="opp-lead"></p><p class="sel-row" id="opp-back"></p>
-        <div id="opp-grid" class="grid"></div>
-      </div>
-    </section>
-    <p class="hint">1er clic : lead (2 max, en vert). Clic suivant : derrière (en bleu). Encore un clic : retiré. Entrée ajoute le 1er résultat.</p>
+$("save").onclick = async () => {
+  const c = cfg();
+  if (!c.repo || !c.token) return status("Renseigne d'abord le dépôt et le jeton GitHub (étape 1).", false);
+  if (!parseId($("yt-url").value)) return status("Colle le lien YouTube (étape 2).", false);
+  const a = $("pa").value.trim(), b = $("pb").value.trim();
+  if (!a || !b) return status("Indique les deux joueurs.", false);
+  const mine = [...sel.me.lead, ...sel.me.back], theirs = [...sel.opp.lead, ...sel.opp.back];
+  if (!mine.length || !theirs.length) return status("Choisis au moins un Pokémon de chaque côté.", false);
+  const t = parseTime($("time").value);
+  if (t === null || !$("time").value.trim()) return status("Début de la game invalide (ex : 1:02:05).", false);
 
-    <div class="card-box">
-      <div><button type="button" class="btn" id="save">Ajouter à la banque</button></div>
-      <p id="status" class="status" aria-live="polite"></p>
-      <ol class="done" id="done"></ol>
-    </div>
-  </main>
+  const id = parseId($("yt-url").value);
+  const vod = `https://www.youtube.com/watch?v=${id}&t=${t}`;
+  const ev = $("ev").value.trim(), rd = $("rd").value.trim(), gm = $("gm").value.trim() || "Game 1";
+  const entry = {
+    name: a, player: a, paste: "", pokemon: [],
+    plans: [{
+      name: rd ? `${rd} - ${a} vs ${b}` : `${a} vs ${b}`,
+      opponent: { name: ev ? `${b} · ${ev}` : b, paste: "" },
+      date: $("dt").value, vod,
+      tabs: [{ name: gm, result: $("res").value, vod,
+        selection: { me: { lead: [...sel.me.lead], back: [...sel.me.back] }, opp: { lead: [...sel.opp.lead], back: [...sel.opp.back] } },
+        flow: [] }],
+    }],
+  };
+  $("save").disabled = true;
+  status("Enregistrement…");
+  try {
+    await appendTeams([entry], `${a} vs ${b} (${gm})`);
+    status("Ajouté. Visible sur le site dans environ une minute.", true);
+    $("done").append(el("li", {}, `${a} vs ${b} · ${gm} · ${fmt(t)}`));
+    sel.me = { lead: [], back: [] }; sel.opp = { lead: [], back: [] };
+    for (const s of ["me", "opp"]) { $(s + "-q").value = ""; draw(s); }
+    $("time").value = "";
+    const n = /(\d+)\s*$/.exec(gm);
+    $("gm").value = n ? gm.replace(/\d+\s*$/, String(+n[1] + 1)) : gm;
+  } catch (e) {
+    status(e.message, false);
+  } finally {
+    $("save").disabled = false;
+  }
+};
 
-  <script src="names.js"></script>
-  <script src="legal.js"></script>
-  <script src="common.js"></script>
-  <script src="github.js"></script>
-  <script src="add.js"></script>
-</body>
-</html>
+showCfg();
