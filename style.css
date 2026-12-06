@@ -157,3 +157,9 @@ button.open { border: 0; font: inherit; font-weight: 600; cursor: pointer; }
   .card { grid-template-columns: 1fr; }
   .grow { grid-template-columns: 1fr; }
 }
+
+/* ---- copie JSON, boutons de games dans le lecteur ---- */
+.copy { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 6px; padding: .2rem .6rem; font: inherit; font-size: .85rem; cursor: pointer; }
+.copy:hover { color: var(--ink); border-color: var(--accent); }
+.vgames { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .9rem .6rem; }
+.vgames:empty { display: none; }
