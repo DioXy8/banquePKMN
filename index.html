@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Matchups</span><a class="nav" href="add.html">Ajouter une game</a></div>
+    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Matchups</span><a class="nav" href="import.html">Importer un JSON</a><a class="nav" href="add.html">Ajouter une game</a></div>
   </header>
 
   <main class="wrap">
@@ -40,19 +40,32 @@
         <option value="win">Victoires</option>
         <option value="loss">Défaites</option>
       </select>
+      <select id="sort" aria-label="Tri">
+        <option value="desc">Plus récentes d'abord</option>
+        <option value="asc">Plus anciennes d'abord</option>
+      </select>
       <label class="check"><input id="leadOnly" type="checkbox"> Seulement en lead</label>
     </section>
 
     <p id="count" class="count" aria-live="polite"></p>
     <section id="list" class="list"></section>
+    <p class="center"><button type="button" id="more" class="btn alt" hidden></button></p>
     <p id="empty" class="empty" hidden>Aucune game ne correspond. Retire un Pokémon ou un filtre.</p>
   </main>
 
-  <!-- DATA -->
+  <div id="viewer" class="viewer" hidden>
+    <div class="vbox" role="dialog" aria-modal="true" aria-labelledby="viewer-title">
+      <div class="vbar">
+        <strong id="viewer-title"></strong>
+        <a id="viewer-yt" target="_blank" rel="noopener">Ouvrir sur YouTube</a>
+        <button type="button" class="clear" id="viewer-close">Fermer ✕</button>
+      </div>
+      <div class="vframe"><iframe id="viewer-frame" title="Lecteur YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    </div>
+  </div>
+
   <script src="names.js"></script>
-  <script src="stuttgart.js"></script>
-  <script src="live.js"></script>
-  <!-- /DATA -->
+  <script src="index.js"></script>
   <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
