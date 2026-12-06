@@ -60,6 +60,7 @@ function parseTime(str) {
 }
 
 /* ---------- export (format vgcplanner) -> liste de games ---------- */
+let matchCounter = 0;
 function normalize(data) {
   const out = [];
   const pairs = (data.teams || []).flatMap((t) => (t.plans || []).map((p) => [t, p]));
@@ -71,28 +72,41 @@ function normalize(data) {
     const planName = fix(plan.name);
     const oppName = fix(plan.opponent?.name);
     const parts = planName.split(" - ").map((x) => x.trim());
+    const me = team.player || team.name;
     let opponent = oppName.includes(" · ") ? oppName.split(" · ")[0] : "";
     let archetype = "";
     if (parts.length >= 3) { opponent = opponent || parts[1]; archetype = parts.slice(2).join(" - "); }
     if (!opponent && /^(.+) vs (.+)$/.test(parts[1] || "")) opponent = parts[1].split(" vs ")[1];
+    if (!opponent) { const mv = /^vs\.?\s+(.+)$/i.exec(planName); if (mv) opponent = mv[1].trim(); }
     if (!opponent) { opponent = "Adversaire"; archetype = archetype || oppName.replace(/\s*-\s*$/, ""); }
     if (plan.opponentPlayer) opponent = plan.opponentPlayer;
     if (plan.archetype) archetype = plan.archetype;
     const event = plan.event || (oppName.includes(" · ") ? eventOf(plan) : defaultEvent);
-    const round = plan.round !== undefined ? plan.round : /^new gameplan/i.test(planName) ? "" : parts[0];
+    const round = plan.round !== undefined ? plan.round : /^(new gameplan|vs\b)/i.test(planName) ? "" : parts[0];
+    const matchKey = ++matchCounter;
+    const games = [];
 
     (plan.tabs || []).forEach((tab, i) => {
       const s = tab.selection;
       if (!s) return;
-      let name = tab.name || `Game ${i + 1}`, result = tab.result || "";
-      if (/victoire|d[ée]faite/i.test(name)) {   // onglets nommés d'après le résultat
-        result = result || (/victoire/i.test(name) ? "win" : "loss");
-        name = `Game ${i + 1}`;
+      let name = fix(tab.name || "") || `Game ${i + 1}`, result = tab.result || "";
+      const num = /^game\s*(\d+)/i.exec(name);
+      if (!result) {
+        if (/victoire/i.test(name)) result = "win";
+        else if (/d[ée]faite/i.test(name)) result = "loss";
+        else {                                   // ex : "Game 2 Leonardo win"
+          const w = /(\S+)\s+win\b/i.exec(name), k = w ? norm(w[1]) : "";
+          if (k.length >= 3 && norm(me).includes(k)) result = "win";
+          else if (k.length >= 3 && norm(opponent).includes(k)) result = "loss";
+        }
       }
-      out.push({
-        me: team.player || team.name, opponent, archetype, event, round, name,
+      if (/victoire|d[ée]faite/i.test(name)) name = `Game ${i + 1}`;
+      else if (num) name = `Game ${num[1]}`;
+      games.push({
+        me, opponent, archetype, event, round, name,
         date: plan.date || "", result,
         vod: tab.vod || plan.vod || "",
+        matchVod: plan.vod || "", matchKey,
         sel: {
           me: { lead: clean(s.me?.lead), back: clean(s.me?.back) },
           opp: { lead: clean(s.opp?.lead), back: clean(s.opp?.back) },
@@ -100,8 +114,26 @@ function normalize(data) {
         flow: tab.flow || [],
         myPaste: team.paste || "",
         oppPaste: plan.opponent?.paste || "",
+        src: { data, team, plan, tab },
       });
     });
+    const known = games.length > 1 && games.every((g) => g.result);
+    const score = known ? `${games.filter((g) => g.result === "win").length}-${games.filter((g) => g.result === "loss").length}` : "";
+    games.forEach((g) => { g.score = score; });
+    out.push(...games);
   }
   return out;
+}
+
+/* ---------- presse-papiers ---------- */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* repli ci-dessous */ }
+  const ta = el("textarea", { style: "position:fixed;opacity:0" });
+  ta.value = text;
+  document.body.append(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
 }
