@@ -59,20 +59,54 @@ function parseTime(str) {
   return p.reduce((a, x) => a * 60 + x, 0);
 }
 
-/* ---------- export (format vgcplanner) -> liste de games ---------- */
+/* ---------- exports -> liste de games (formats "champions-replay" et vgcplanner) ---------- */
 let matchCounter = 0;
+const ymd = (s = "") => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : "");
+const cleanPaste = (p = "") => p.split("\n").filter((l) => !/^-\s*$/.test(l) && !/^Ability: No Ability\s*$/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
+const ytUrl = (id, t) => (id ? `https://www.youtube.com/watch?v=${id}&t=${Math.floor(t || 0)}` : "");
+const stripT = (u) => u.replace(/([?&#])t=\d+s?&?/, "$1").replace(/[?&#]$/, "");
+const withT = (u, t) => { const b = stripT(u); return b + (b.includes("?") ? "&" : "?") + "t=" + Math.floor(t); };
+const compact = (a) => (a || []).filter(Boolean);
+const isReplay = (o) => !!o && (o.format === "champions-replay" || (Array.isArray(o.turns) && !!o.players));
+
+// Sortie du parseur : une game, avec le timecode de la game (game.start) et de chaque tour (turns[].start)
+function replayGame(r) {
+  const src = r.source || {}, pl = r.players || {}, gm = r.game || {};
+  const me = pl.me?.name || "Joueur 1", opponent = pl.opp?.name || "Joueur 2";
+  const id = src.id || parseId(src.url || "");
+  let node = null;
+  const turns = r.turns || [];
+  for (let i = turns.length - 1; i >= 0; i--) {
+    node = { title: "", tags: [], note: "", start: turns[i].start, actions: turns[i].actions || [], children: node ? [node] : [] };
+  }
+  return {
+    me, opponent, archetype: "", channel: src.channel || "", event: src.title || "", round: "",
+    name: gm.name || "Replay", date: ymd(src.upload_date),
+    winner: gm.winner === "me" ? me : gm.winner === "opp" ? opponent : "",
+    vod: ytUrl(id, gm.start ?? src.start), matchVod: "", matchKey: ++matchCounter,
+    sel: {
+      me: { lead: compact(pl.me?.lead), back: compact(pl.me?.back) },
+      opp: { lead: compact(pl.opp?.lead), back: compact(pl.opp?.back) },
+    },
+    flow: node ? [node] : [],
+    myPaste: cleanPaste(pl.me?.paste), oppPaste: cleanPaste(pl.opp?.paste),
+    src: { kind: "replay", raw: r },
+  };
+}
+
 function normalize(data) {
+  if (isReplay(data)) return [replayGame(data)];
   const out = [];
+  const info = data.analysis?.source || {};
   const pairs = (data.teams || []).flatMap((t) => (t.plans || []).map((p) => [t, p]));
   const eventOf = (p) => p.event || fix(p.opponent?.name).split(" · ").slice(1).join(" · ");
   const defaultEvent = pairs.map(([, p]) => eventOf(p)).find(Boolean) || "";
-  const clean = (a) => (a || []).filter(Boolean);
 
   for (const [team, plan] of pairs) {
     const planName = fix(plan.name);
     const oppName = fix(plan.opponent?.name);
     const parts = planName.split(" - ").map((x) => x.trim());
-    const me = team.player || team.name;
+    const me = team.player || data.analysis?.trainer || team.name;
     let opponent = oppName.includes(" · ") ? oppName.split(" · ")[0] : "";
     let archetype = "";
     if (parts.length >= 3) { opponent = opponent || parts[1]; archetype = parts.slice(2).join(" - "); }
@@ -81,10 +115,9 @@ function normalize(data) {
     if (!opponent) { opponent = "Adversaire"; archetype = archetype || oppName.replace(/\s*-\s*$/, ""); }
     if (plan.opponentPlayer) opponent = plan.opponentPlayer;
     if (plan.archetype) archetype = plan.archetype;
-    const event = plan.event || (oppName.includes(" · ") ? eventOf(plan) : defaultEvent);
+    const event = plan.event || (oppName.includes(" · ") ? eventOf(plan) : defaultEvent) || info.title || "";
     const round = plan.round !== undefined ? plan.round : /^(new gameplan|vs\b)/i.test(planName) ? "" : parts[0];
     const matchKey = ++matchCounter;
-    const games = [];
 
     (plan.tabs || []).forEach((tab, i) => {
       const s = tab.selection;
@@ -102,14 +135,17 @@ function normalize(data) {
       }
       if (/victoire|d[ée]faite/i.test(name)) name = `Game ${i + 1}`;
       else if (num) name = `Game ${num[1]}`;
-      games.push({
-        me, opponent, archetype, event, round, name,
-        date: plan.date || "", result,
-        vod: tab.vod || plan.vod || "",
+      let winner = result === "win" ? me : result === "loss" ? opponent : "";
+      if (!winner && (plan.tabs || []).length === 1 && data.analysis?.winner)
+        winner = data.analysis.winner === "me" ? me : data.analysis.winner === "opp" ? opponent : "";
+      out.push({
+        me, opponent, archetype, channel: info.channel || "", event, round, name,
+        date: plan.date || ymd(info.upload_date), winner,
+        vod: tab.vod || plan.vod || ytUrl(info.id, info.start),
         matchVod: plan.vod || "", matchKey,
         sel: {
-          me: { lead: clean(s.me?.lead), back: clean(s.me?.back) },
-          opp: { lead: clean(s.opp?.lead), back: clean(s.opp?.back) },
+          me: { lead: compact(s.me?.lead), back: compact(s.me?.back) },
+          opp: { lead: compact(s.opp?.lead), back: compact(s.opp?.back) },
         },
         flow: tab.flow || [],
         myPaste: team.paste || "",
@@ -117,10 +153,6 @@ function normalize(data) {
         src: { data, team, plan, tab },
       });
     });
-    const known = games.length > 1 && games.every((g) => g.result);
-    const score = known ? `${games.filter((g) => g.result === "win").length}-${games.filter((g) => g.result === "loss").length}` : "";
-    games.forEach((g) => { g.score = score; });
-    out.push(...games);
   }
   return out;
 }
