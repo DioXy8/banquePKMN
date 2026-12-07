@@ -7,10 +7,21 @@ function status(msg, ok) {
   s.textContent = msg;
   s.className = "status " + (ok === true ? "good" : ok === false ? "bad" : "");
 }
-const c0 = cfg();
-$("gh-state").textContent = c0.repo && c0.token
-  ? "Connecté à " + c0.repo
-  : "GitHub non connecté : renseigne le dépôt et le jeton à l'étape 1 de la page « Ajouter une game ».";
+function showCfg() {
+  const c = cfg();
+  $("gh-repo").value = c.repo || "DioXy8/banquePKMN";
+  $("gh-branch").value = c.branch || "main";
+  $("gh-token").value = c.token || "";
+  $("gh-state").textContent = c.repo && c.token ? "· connecté à " + c.repo : "· à renseigner une fois";
+  $("gh-box").open = !(c.repo && c.token);
+}
+$("gh-save").onclick = () => {
+  localStorage.setItem("vgc-gh", JSON.stringify({
+    repo: $("gh-repo").value.trim(), branch: $("gh-branch").value.trim() || "main", token: $("gh-token").value.trim(),
+  }));
+  showCfg();
+  status("Réglages enregistrés.", true);
+};
 
 function addData(text, name) {
   let obj;
@@ -68,7 +79,8 @@ async function handleFiles(files) {
   for (const f of files) {
     try { addData(await f.text(), f.name); } catch (e) { status(e.message, false); }
   }
-  refresh();
+  showCfg();
+refresh();
 }
 $("file").addEventListener("change", (e) => handleFiles([...e.target.files]));
 $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
@@ -76,13 +88,14 @@ $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over")
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); handleFiles([...e.dataTransfer.files]); });
 $("read-paste").onclick = () => {
   try { addData($("paste").value, "JSON collé"); $("paste").value = ""; status(""); } catch (e) { status(e.message, false); }
-  refresh();
+  showCfg();
+refresh();
 };
 $("reset").onclick = () => { imports.length = 0; refresh(); status(""); };
 
 $("publish").onclick = async () => {
   const c = cfg();
-  if (!c.repo || !c.token) return status("Connecte GitHub d'abord (étape 1 de la page « Ajouter une game »).", false);
+  if (!c.repo || !c.token) return status("Connecte GitHub d'abord (étape 1).", false);
   const raw = $("video").value.trim(), vid = parseId(raw);
   if (raw && !vid) return status("Lien YouTube non reconnu.", false);
   const url = vid ? `https://www.youtube.com/watch?v=${vid}` : "";
@@ -127,10 +140,12 @@ $("publish").onclick = async () => {
     await appendExports(imports.map((i) => i.data), `import de ${rows.length} game${rows.length > 1 ? "s" : ""}`);
     status(`Publié : ${rows.length} game${rows.length > 1 ? "s" : ""}. Visible sur le site dans environ une minute.`, true);
     imports.length = 0;
-    refresh();
+    showCfg();
+refresh();
   } catch (e) {
     status(e.message, false);
     $("publish").disabled = false;
   }
 };
+showCfg();
 refresh();
