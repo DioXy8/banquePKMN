@@ -3,57 +3,95 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b13">
   <title>VGC Replays · matchups</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Matchups</span><a class="nav" href="import.html">Importer un JSON</a><a class="nav" href="add.html">Ajouter une game</a></div>
+  <header class="topbar">
+    <a class="import" href="import.html">Importer un JSON</a>
   </header>
 
-  <main class="wrap">
-    <h1>Trouve une game par matchup</h1>
+  <main class="stage" id="stage" data-state="idle">
+    <h1 class="sr-only">VGC Replays : recherche de matchups</h1>
 
-    <section class="finder" aria-label="Matchup">
-      <div class="panel" id="me-panel">
-        <div class="phead"><h2>Pokémon de l'équipe alliée</h2><button type="button" class="clear" id="me-clear">Effacer</button></div>
-        <input id="me-q" type="search" placeholder="Tape un nom (FR ou EN) puis clique le portrait" aria-label="Chercher un Pokémon de l'équipe alliée" autocomplete="off">
-        <div id="me-sel" class="chips"></div>
-        <div id="me-grid" class="grid"></div>
+    <section class="arena" aria-label="Choix des Pokémon">
+      <div class="side" data-side="A">
+        <button type="button" class="ball" id="ball-A" data-active="false" aria-haspopup="dialog" aria-label="Choisir les Pokémon du côté gauche">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <radialGradient id="top-A" cx="32%" cy="22%" r="90%"><stop offset="0" style="stop-color:#8fb0ff"/><stop offset="1" style="stop-color:#2f55e0"/></radialGradient>
+              <radialGradient id="bot-A" cx="32%" cy="26%" r="95%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d1e6"/></radialGradient>
+              <radialGradient id="glow-A"><stop offset="0" stop-color="#9db8ff"/><stop offset="1" stop-color="#9db8ff" stop-opacity="0"/></radialGradient>
+            </defs>
+            <circle class="glow" cx="100" cy="100" r="80" fill="url(#glow-A)"/>
+            <g class="bottom"><path d="M10 100a90 90 0 0 0 180 0z" fill="url(#bot-A)" stroke="#10131c" stroke-width="8" stroke-linejoin="round"/></g>
+            <g class="top"><path d="M10 100a90 90 0 0 1 180 0z" fill="url(#top-A)" stroke="#10131c" stroke-width="8" stroke-linejoin="round"/>
+              <ellipse cx="64" cy="54" rx="24" ry="11" fill="#fff" opacity=".4" transform="rotate(-35 64 54)"/></g>
+            <circle cx="100" cy="100" r="27" fill="#10131c"/><circle class="core" cx="100" cy="100" r="16" fill="#f4f6fb"/>
+          </svg>
+        </button>
+        <p class="cap" id="cap-A">Choisir des Pokémon</p>
+        <div class="tokens" id="tokens-A"></div>
       </div>
+
       <div class="vs" aria-hidden="true">VS</div>
-      <div class="panel" id="opp-panel">
-        <div class="phead"><h2>Pokémon adverses</h2><button type="button" class="clear" id="opp-clear">Effacer</button></div>
-        <input id="opp-q" type="search" placeholder="Tape un nom (FR ou EN) puis clique le portrait" aria-label="Chercher les Pokémon adverses" autocomplete="off">
-        <div id="opp-sel" class="chips"></div>
-        <div id="opp-grid" class="grid"></div>
+
+      <div class="side" data-side="B">
+        <button type="button" class="ball" id="ball-B" data-active="false" aria-haspopup="dialog" aria-label="Choisir les Pokémon du côté droit">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs>
+              <radialGradient id="top-B" cx="32%" cy="22%" r="90%"><stop offset="0" style="stop-color:#ffc07a"/><stop offset="1" style="stop-color:#f0620f"/></radialGradient>
+              <radialGradient id="bot-B" cx="32%" cy="26%" r="95%"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9d2c9"/></radialGradient>
+              <radialGradient id="glow-B"><stop offset="0" stop-color="#ffb877"/><stop offset="1" stop-color="#ffb877" stop-opacity="0"/></radialGradient>
+            </defs>
+            <circle class="glow" cx="100" cy="100" r="80" fill="url(#glow-B)"/>
+            <g class="bottom"><path d="M10 100a90 90 0 0 0 180 0z" fill="url(#bot-B)" stroke="#10131c" stroke-width="8" stroke-linejoin="round"/></g>
+            <g class="top"><path d="M10 100a90 90 0 0 1 180 0z" fill="url(#top-B)" stroke="#10131c" stroke-width="8" stroke-linejoin="round"/>
+              <ellipse cx="64" cy="54" rx="24" ry="11" fill="#fff" opacity=".4" transform="rotate(-35 64 54)"/></g>
+            <circle cx="100" cy="100" r="27" fill="#10131c"/><circle class="core" cx="100" cy="100" r="16" fill="#f4f6fb"/>
+          </svg>
+        </button>
+        <p class="cap" id="cap-B">Choisir des Pokémon</p>
+        <div class="tokens" id="tokens-B"></div>
       </div>
     </section>
 
-    <section class="filters" aria-label="Filtres">
-      <input id="q" type="search" placeholder="Joueur, événement, ronde…" aria-label="Recherche texte">
-      <select id="sort" aria-label="Tri">
-        <option value="desc">Plus récentes d'abord</option>
-        <option value="asc">Plus anciennes d'abord</option>
-      </select>
-      <label class="check"><input id="leadOnly" type="checkbox"> Seulement en lead</label>
+    <section class="results" id="results" hidden>
+      <p class="count" id="count" aria-live="polite"></p>
+      <div id="list" class="list"></div>
+      <p class="noresult" id="noresult" hidden>Aucun replay disponible</p>
+      <p class="center"><button type="button" id="more" class="btn ghost" hidden></button></p>
     </section>
-
-    <p id="count" class="count" aria-live="polite"></p>
-    <section id="list" class="list"></section>
-    <p class="center"><button type="button" id="more" class="btn alt" hidden></button></p>
-    <p id="empty" class="empty" hidden>Aucune game ne correspond. Retire un Pokémon ou un filtre.</p>
   </main>
+
+  <div id="sheet" class="sheet" data-side="A" hidden>
+    <div class="scrim" id="scrim"></div>
+    <section class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <header class="phead">
+        <h2 id="sheet-title">Pokémon · côté gauche</h2>
+        <button type="button" class="iconbtn" id="sheet-close" aria-label="Fermer">✕</button>
+      </header>
+      <input id="sheet-q" type="search" placeholder="Chercher un Pokémon (FR ou EN)" autocomplete="off" aria-label="Chercher un Pokémon">
+      <label class="switch"><input type="checkbox" id="leadOnly"><span>Seulement en lead</span></label>
+      <div id="sheet-sel" class="chips" aria-label="Pokémon choisis"></div>
+      <div id="sheet-grid" class="grid"></div>
+      <footer class="pfoot">
+        <button type="button" class="btn ghost" id="sheet-clear">Effacer</button>
+        <button type="button" class="btn primary" id="sheet-done">Terminer</button>
+      </footer>
+    </section>
+  </div>
 
   <div id="viewer" class="viewer" hidden>
     <div class="vbox" role="dialog" aria-modal="true" aria-labelledby="viewer-title">
       <div class="vbar">
         <strong id="viewer-title"></strong>
         <a id="viewer-yt" target="_blank" rel="noopener">Ouvrir sur YouTube</a>
-        <button type="button" class="clear" id="viewer-close">Fermer ✕</button>
+        <button type="button" class="iconbtn" id="viewer-close" aria-label="Fermer la vidéo">✕</button>
       </div>
       <div id="viewer-games" class="vgames"></div>
       <div class="vframe"><iframe id="viewer-frame" title="Lecteur YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
