@@ -68,7 +68,7 @@ function teamRow(g, side) {
 
 function thumb(g) {
   const id = parseId(g.vod);
-  if (!id) return el("div", { class: "thumb none" }, "Pas de VOD");
+  if (!id) return null;          // pas de vidéo : pas de vignette (carte compacte)
   const b = el("button", { type: "button", class: "thumb", "aria-label": "Regarder la VOD" },
     el("img", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy" }),
     el("span", { class: "play" }, "▶"));
@@ -95,7 +95,7 @@ async function copyJson(g, btn) {
 function card(g) {
   const watch = parseId(g.vod)
     ? el("button", { type: "button", class: "btn primary" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
-    : el("span", { class: "novod" }, "VOD à ajouter");
+    : el("span", { class: "novod" }, "Pas de VOD");
   if (parseId(g.vod)) watch.onclick = () => openViewer(g);
   const copy = el("button", { type: "button", class: "btn ghost small" }, "Copier le JSON");
   copy.onclick = () => copyJson(g, copy);
@@ -106,7 +106,8 @@ function card(g) {
     el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")));
   if (g.winner) body.append(el("p", { class: "winner" }, "Gagnant : " + g.winner));
 
-  const c = el("article", { class: "card" }, thumb(g), body, el("div", { class: "act" }, watch, copy));
+  const th = thumb(g);
+  const c = el("article", { class: "card" + (th ? "" : " nov") }, ...(th ? [th] : []), body, el("div", { class: "act" }, watch, copy));
 
   if (g.flow.length) {
     const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
