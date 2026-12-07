@@ -1,9 +1,16 @@
 /* Données : index.js remplit window.VGC_EXPORTS ; utilitaires dans common.js. */
 const state = { A: [], B: [], leadOnly: false };
-const games = (window.VGC_EXPORTS || []).flatMap(normalize).map((g, i) => ({ ...g, i }));
 const LEGAL = window.VGC_LEGAL || [];
 const sortFr = (arr) => [...new Set(arr)].sort((x, y) => disp(x).localeCompare(disp(y), "fr"));
-const POOL = sortFr([...LEGAL, ...games.flatMap((g) => ["me", "opp"].flatMap((s) => [...g.sel[s].lead, ...g.sel[s].back])).map(base)]);
+let games = [], POOL = [];
+// replays publics (index.js) + replays gardés sur cet ordinateur (navigateur)
+function buildGames() {
+  const pub = (window.VGC_EXPORTS || []).flatMap(normalize);
+  const loc = localExports().flatMap((e) => normalize(e).map((g) => ({ ...g, local: true, localId: e._localId })));
+  games = [...pub, ...loc].map((g, i) => ({ ...g, i }));
+  POOL = sortFr([...LEGAL, ...games.flatMap((g) => ["me", "opp"].flatMap((s) => [...g.sel[s].lead, ...g.sel[s].back])).map(base)]);
+}
+buildGames();
 const SIDE = { A: "gauche", B: "droit" };
 
 /* ---------- plan tour par tour ---------- */
@@ -79,7 +86,7 @@ function thumb(g) {
 
 // JSON de CETTE game : le JSON d'origine du parseur, ou l'export vgcplanner réduit à la game
 function gameJson(g) {
-  if (g.src.kind === "replay") return g.src.raw;
+  if (g.src.kind === "replay") { const { _localId, ...rest } = g.src.raw; return rest; }
   const { data, team, plan, tab } = g.src;
   return {
     format: data.format || "vgc-gameplan-planner", version: data.version || 2, regulation: data.regulation || "",
@@ -92,6 +99,14 @@ async function copyJson(g, btn) {
   setTimeout(() => { btn.textContent = "Copier le JSON"; }, 1600);
 }
 
+function deleteLocal(g) {
+  const n = games.filter((x) => x.local && x.localId === g.localId).length;
+  if (!confirm(`Supprimer ce replay gardé sur cet ordinateur${n > 1 ? ` (avec les ${n - 1} autre(s) game(s) du même import)` : ""} ?`)) return;
+  saveLocal(localExports().filter((e) => e._localId !== g.localId));
+  buildGames();
+  refresh();
+}
+
 function card(g) {
   const watch = parseId(g.vod)
     ? el("button", { type: "button", class: "btn primary" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
@@ -100,14 +115,18 @@ function card(g) {
   const copy = el("button", { type: "button", class: "btn ghost small" }, "Copier le JSON");
   copy.onclick = () => copyJson(g, copy);
 
+  const players = el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` · ${g.archetype}` : ""));
+  if (g.local) players.append(el("span", { class: "tag-local", title: "Enregistré sur cet ordinateur uniquement" }, "Local"));
   const body = el("div", { class: "body" },
-    el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` · ${g.archetype}` : "")),
+    players,
     el("p", { class: "meta" }, [g.channel, g.event, g.round, g.name, g.date].filter(Boolean).join(" · ")),
     el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")));
   if (g.winner) body.append(el("p", { class: "winner" }, "Gagnant : " + g.winner));
 
   const th = thumb(g);
-  const c = el("article", { class: "card" + (th ? "" : " nov") }, ...(th ? [th] : []), body, el("div", { class: "act" }, watch, copy));
+  const c = el("article", { class: "card" + (th ? "" : " nov") }, ...(th ? [th] : []), body, el("div", { class: "act" }, watch, copy,
+      ...(g.local ? [el("button", { type: "button", class: "btn ghost small" }, "Supprimer (local)")] : [])));
+  if (g.local) c.querySelector(".act").lastChild.onclick = () => deleteLocal(g);
 
   if (g.flow.length) {
     const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
