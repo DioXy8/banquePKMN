@@ -178,3 +178,11 @@ async function copyText(text) {
   ta.remove();
   return ok;
 }
+
+/* ---------- replays gardés sur cet ordinateur uniquement (localStorage du navigateur) ---------- */
+const LOCAL_KEY = "vgc-local";
+function localExports() {
+  try { const a = JSON.parse(localStorage.getItem(LOCAL_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+}
+const saveLocal = (list) => localStorage.setItem(LOCAL_KEY, JSON.stringify(list));   // peut lever une erreur si le stockage est plein
+function addLocal(entries) { const list = localExports(); list.push(...entries); saveLocal(list); }
