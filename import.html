@@ -19,7 +19,7 @@
     <p class="hint" style="margin-bottom:1.5rem">Sortie du parseur (« champions-replay ») ou export vgcplanner. Complète la vidéo, le gagnant et le début de chaque game, puis publie.</p>
 
     <details class="box" id="gh-box">
-      <summary>1. Connexion GitHub <span id="gh-state" class="hint"></span></summary>
+      <summary>1. Connexion GitHub <span class="hint">(seulement pour publier pour tout le monde)</span> <span id="gh-state" class="hint"></span></summary>
       <div class="row2" style="margin-top:.8rem">
         <label class="f">Dépôt (compte/nom)<input id="gh-repo" placeholder="DioXy8/banquePKMN" autocomplete="off"></label>
         <label class="f">Branche<input id="gh-branch" value="main" autocomplete="off"></label>
@@ -55,8 +55,19 @@
     <section class="box">
       <h2>4. Games <span id="found" class="hint">Aucune game chargée.</span></h2>
       <div id="rows"></div>
-      <div><button type="button" class="btn primary" id="publish" disabled>Publier dans la banque</button> <button type="button" class="btn ghost" id="reset">Vider</button></div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="save-local" disabled>Garder sur mon ordinateur</button>
+        <button type="button" class="btn ghost" id="publish" disabled>Publier pour tout le monde (GitHub)</button>
+        <button type="button" class="btn ghost" id="reset">Vider</button>
+      </div>
+      <p class="hint">« Garder sur mon ordinateur » : visible uniquement dans ce navigateur, personne d'autre ne le voit, aucun jeton nécessaire. « Publier » : visible par tout le monde, demande la connexion GitHub (étape 1).</p>
       <p id="status" class="status" aria-live="polite"></p>
+    </section>
+
+    <section class="box">
+      <h2>Replays gardés sur cet ordinateur</h2>
+      <p class="hint" id="local-info"></p>
+      <div><button type="button" class="btn ghost small" id="local-clear" hidden>Tout supprimer</button></div>
     </section>
   </main>
 
