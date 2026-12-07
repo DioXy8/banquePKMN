@@ -2,7 +2,14 @@
 const $ = (id) => document.getElementById(id);
 const names = window.VGC_NAMES || {};
 const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
-const disp = (n) => names[n] || n;
+// Espèces dont le mâle et la femelle se jouent différemment : on les garde séparées (♂ = nom de base, ♀ = "-F")
+const SPLIT = ["Basculegion-F", "Indeedee-F", "Meowstic-F"];
+const SPLIT_MALE = SPLIT.map((n) => n.replace(/-F$/, ""));
+const disp = (n) => {
+  if (SPLIT.includes(n)) return `${names[n.replace(/-F$/, "")] || n} ♀`;
+  if (SPLIT_MALE.includes(n)) return `${names[n] || n} ♂`;
+  return names[n] || n;
+};
 const fix = (s = "") => s.replace(/Â·/g, "·").replace(/\s+/g, " ").trim();
 const spriteUrl = (n) =>
   "https://play.pokemonshowdown.com/sprites/gen5/" +
@@ -10,6 +17,8 @@ const spriteUrl = (n) =>
 
 // "Floette-Eternal" -> "Floette", "Salamence-Mega" -> "Salamence", "Ho-Oh" reste "Ho-Oh"
 function base(n) {
+  const f = SPLIT.find((s) => n === s || n.startsWith(s + "-"));
+  if (f) return f;
   for (let s = n; s; s = s.slice(0, s.lastIndexOf("-"))) {
     if (names[s]) return s;
     if (s.lastIndexOf("-") < 0) break;
