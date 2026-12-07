@@ -1,12 +1,10 @@
 /* Données : index.js remplit window.VGC_EXPORTS ; utilitaires dans common.js. */
-const state = { me: [], opp: [] };
-
-/* ---------- données ---------- */
+const state = { A: [], B: [], leadOnly: false };
 const games = (window.VGC_EXPORTS || []).flatMap(normalize).map((g, i) => ({ ...g, i }));
 const LEGAL = window.VGC_LEGAL || [];
-const speciesOf = (side) => games.flatMap((g) => [...g.sel[side].lead, ...g.sel[side].back]).map(base);
 const sortFr = (arr) => [...new Set(arr)].sort((x, y) => disp(x).localeCompare(disp(y), "fr"));
-const pool = { me: sortFr([...LEGAL, ...speciesOf("me")]), opp: sortFr([...LEGAL, ...speciesOf("opp")]) };
+const POOL = sortFr([...LEGAL, ...games.flatMap((g) => ["me", "opp"].flatMap((s) => [...g.sel[s].lead, ...g.sel[s].back])).map(base)]);
+const SIDE = { A: "gauche", B: "droit" };
 
 /* ---------- plan tour par tour ---------- */
 function actionText(a) {
@@ -57,12 +55,13 @@ function chain(node, t, who) {
   return box;
 }
 
-/* ---------- lignes de résultat ---------- */
+/* ---------- cartes de résultat ---------- */
+const hitOf = (n) => { const b = base(n); return state.A.includes(b) ? "hitA" : state.B.includes(b) ? "hitB" : ""; };
+
 function teamRow(g, side) {
-  const row = el("div", { class: "team " + side });
+  const row = el("div", { class: "team" });
   for (const n of [...g.sel[side].lead, ...g.sel[side].back]) {
-    const cls = [g.sel[side].lead.includes(n) ? "lead" : "", state[side].includes(base(n)) ? "hit" : ""].join(" ").trim();
-    row.append(icon(n, cls));
+    row.append(icon(n, [g.sel[side].lead.includes(n) ? "lead" : "", hitOf(n)].join(" ").trim()));
   }
   return row;
 }
@@ -78,7 +77,7 @@ function thumb(g) {
   return b;
 }
 
-// JSON de CETTE game : l'export d'origine réduit à l'équipe, au match et à l'onglet de la game
+// JSON de CETTE game : le JSON d'origine du parseur, ou l'export vgcplanner réduit à la game
 function gameJson(g) {
   if (g.src.kind === "replay") return g.src.raw;
   const { data, team, plan, tab } = g.src;
@@ -89,27 +88,25 @@ function gameJson(g) {
 }
 async function copyJson(g, btn) {
   const ok = await copyText(JSON.stringify(gameJson(g), null, 2));
-  const old = "Copier le JSON";
   btn.textContent = ok ? "Copié ✓" : "Copie impossible";
-  setTimeout(() => { btn.textContent = old; }, 1600);
+  setTimeout(() => { btn.textContent = "Copier le JSON"; }, 1600);
 }
 
 function card(g) {
   const watch = parseId(g.vod)
-    ? el("button", { type: "button", class: "open" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
+    ? el("button", { type: "button", class: "btn primary" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
     : el("span", { class: "novod" }, "VOD à ajouter");
   if (parseId(g.vod)) watch.onclick = () => openViewer(g);
-  const copy = el("button", { type: "button", class: "copy" }, "Copier le JSON");
+  const copy = el("button", { type: "button", class: "btn ghost small" }, "Copier le JSON");
   copy.onclick = () => copyJson(g, copy);
 
-  const info = el("div", { class: "info" },
-    el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` (${g.archetype})` : "")),
-    el("p", { class: "meta" }, [g.channel, g.event, g.round, g.name, g.date].filter(Boolean).join(" · ")));
-  if (g.winner) info.append(el("p", { class: "winner" }, "Gagnant : " + g.winner));
+  const body = el("div", { class: "body" },
+    el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` · ${g.archetype}` : "")),
+    el("p", { class: "meta" }, [g.channel, g.event, g.round, g.name, g.date].filter(Boolean).join(" · ")),
+    el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")));
+  if (g.winner) body.append(el("p", { class: "winner" }, "Gagnant : " + g.winner));
 
-  const c = el("article", { class: "card" }, thumb(g),
-    el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")),
-    info, el("div", { class: "act" }, watch, copy));
+  const c = el("article", { class: "card" }, thumb(g), body, el("div", { class: "act" }, watch, copy));
 
   if (g.flow.length) {
     const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
@@ -126,7 +123,7 @@ function card(g) {
   return c;
 }
 
-/* ---------- lecteur intégré (boutons pour sauter d'une game à l'autre du même match) ---------- */
+/* ---------- lecteur intégré (un bouton par game du même match) ---------- */
 const embedUrl = (url) => `https://www.youtube-nocookie.com/embed/${parseId(url)}?start=${startOf(url)}&autoplay=1&rel=0`;
 function loadVideo(g) {
   $("viewer-title").textContent = `${g.me} vs ${g.opponent} · ${g.name}`;
@@ -136,7 +133,7 @@ function loadVideo(g) {
   if (g.matchVod && startOf(g.matchVod)) list.unshift({ ...g, name: "Début du match", vod: g.matchVod, isMatch: true });
   $("viewer-games").replaceChildren(...(list.length > 1 ? list.map((x) => {
     const on = x.isMatch ? g.isMatch : x === g;
-    const b = el("button", { type: "button", class: "chip" + (on ? " lead" : "") },
+    const b = el("button", { type: "button", class: "chip" + (on ? " on" : "") },
       x.name + (startOf(x.vod) ? " · " + timecode(x.vod) : ""));
     b.onclick = () => loadVideo(x.isMatch ? { ...x } : x);
     return b;
@@ -150,81 +147,120 @@ function openViewer(g) { loadVideo(g); $("viewer").hidden = false; }
 function closeViewer() { $("viewer").hidden = true; $("viewer-frame").src = "about:blank"; }
 $("viewer-close").onclick = closeViewer;
 $("viewer").addEventListener("click", (e) => { if (e.target === $("viewer")) closeViewer(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeViewer(); });
 
-/* ---------- recherche ---------- */
+/* ---------- recherche : les Pokémon d'un filtre sont dans le même camp, les deux filtres dans des camps OPPOSÉS ---------- */
 function matches(g) {
-  const lead = $("leadOnly").checked;
-  const has = (side) => {
-    const p = (lead ? g.sel[side].lead : [...g.sel[side].lead, ...g.sel[side].back]).map(base);
-    return state[side].every((w) => p.includes(w));
-  };
-  const q = $("q").value.trim().toLowerCase();
-  return has("me") && has("opp") && (!q || [g.me, g.opponent, g.archetype, g.event, g.round].join(" ").toLowerCase().includes(q));
+  const { A, B } = state;
+  if (!A.length && !B.length) return false;
+  const pool = (s) => (state.leadOnly ? g.sel[s].lead : [...g.sel[s].lead, ...g.sel[s].back]).map(base);
+  const me = pool("me"), opp = pool("opp");
+  const has = (arr, want) => want.every((w) => arr.includes(w));
+  if (A.length && B.length) return (has(me, A) && has(opp, B)) || (has(opp, A) && has(me, B));
+  const only = A.length ? A : B;      // un seul filtre : le Pokémon peut être dans n'importe quel camp
+  return has(me, only) || has(opp, only);
 }
 
 const PAGE = 40;
 let shown = PAGE;
-function render(reset = true) {
-  if (reset) shown = PAGE;
-  const asc = $("sort").value === "asc";
-  const out = games.filter(matches).sort((a, b) =>
-    (asc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date)) || a.i - b.i);
+function renderResults() {
+  const active = state.A.length > 0 || state.B.length > 0;
+  $("stage").dataset.state = active ? "active" : "idle";
+  $("results").hidden = !active;
+  if (!active) { $("list").replaceChildren(); return; }
+  const out = games.filter(matches).sort((a, b) => b.date.localeCompare(a.date) || a.i - b.i);
   $("list").replaceChildren(...out.slice(0, shown).map(card));
+  $("noresult").hidden = out.length > 0;
+  $("count").textContent = out.length ? `${out.length} replay${out.length > 1 ? "s" : ""}` : "";
   $("more").hidden = out.length <= shown;
-  $("more").textContent = `Afficher plus (${out.length - shown} restantes)`;
-  $("empty").hidden = out.length > 0;
-  $("empty").textContent = games.length
-    ? "Aucune game ne correspond. Retire un Pokémon ou un filtre."
-    : "Aucune game chargée : index.js (et names.js) doivent être à côté de index.html sur GitHub, avec au moins un export dedans.";
-  $("count").textContent = out.length ? `${out.length} game${out.length > 1 ? "s" : ""}` : "";
+  $("more").textContent = `Afficher plus (${out.length - shown} restants)`;
+  return out.length;
+}
+$("more").onclick = () => { shown += PAGE; renderResults(); };
+
+/* ---------- les deux Pokéballs ---------- */
+function drawTokens(side) {
+  $("tokens-" + side).replaceChildren(...state[side].map((n) => {
+    const b = el("button", { type: "button", class: "token", title: "Retirer " + disp(n), "aria-label": "Retirer " + disp(n) }, icon(n), el("span", {}, disp(n)));
+    b.onclick = () => toggle(side, n);
+    return b;
+  }));
+  const k = state[side].length;
+  $("cap-" + side).textContent = k ? `${k} Pokémon` : "Choisir des Pokémon";
+  $("ball-" + side).dataset.active = String(k > 0);
 }
 
-/* ---------- sélecteur de Pokémon (portraits) ---------- */
-// Sans saisie : tous les Pokémon éligibles Reg M-D. Avec saisie : ceux qui correspondent (nom FR ou EN).
-function candidates(side) {
-  const q = norm($(side + "-q").value);
-  if (!q) return pool[side];
-  const list = pool[side].filter((n) => norm(n).includes(q) || norm(disp(n)).includes(q));
+/* ---------- panneau de choix (s'ouvre du côté de la Pokéball) ---------- */
+let openSide = null, lastFocus = null;
+function candidates() {
+  const q = norm($("sheet-q").value);
+  if (!q) return POOL;
+  const list = POOL.filter((n) => norm(n).includes(q) || norm(disp(n)).includes(q));
   const exact = list.find((n) => norm(n) === q || norm(disp(n)) === q);
   return exact ? [exact, ...list.filter((n) => n !== exact)] : list;
+}
+function drawSheet() {
+  const side = openSide;
+  $("sheet-grid").replaceChildren(...(candidates().map((n) => {
+    const on = state[side].includes(n);
+    const b = el("button", { type: "button", class: "tile" + (on ? " on" : ""), "aria-pressed": String(on), title: n }, icon(n), el("span", {}, disp(n)));
+    b.onclick = () => toggle(side, n);
+    return b;
+  })));
+  if (!$("sheet-grid").children.length) $("sheet-grid").append(el("p", { class: "none" }, "Aucun Pokémon de ce nom"));
+  $("sheet-sel").replaceChildren(...state[side].map((n) => {
+    const c = el("button", { type: "button", class: "chip on", "aria-label": "Retirer " + disp(n) }, disp(n) + " ✕");
+    c.onclick = () => toggle(side, n);
+    return c;
+  }));
+  const any = state.A.length || state.B.length;
+  const n = any ? games.filter(matches).length : 0;
+  $("sheet-done").textContent = !any ? "Terminer" : n ? `Voir ${n} replay${n > 1 ? "s" : ""}` : "Aucun replay disponible";
+}
+function openSheet(side) {
+  openSide = side;
+  lastFocus = document.activeElement;
+  $("sheet").dataset.side = side;
+  $("sheet-title").textContent = `Pokémon · côté ${SIDE[side]}`;
+  $("sheet-q").value = "";
+  $("leadOnly").checked = state.leadOnly;
+  $("sheet").hidden = false;
+  document.body.classList.add("lock");
+  drawSheet();
+  $("sheet-q").focus();
+}
+function closeSheet() {
+  $("sheet").hidden = true;
+  document.body.classList.remove("lock");
+  openSide = null;
+  if (lastFocus) lastFocus.focus();
 }
 
 function toggle(side, n) {
   state[side] = state[side].includes(n) ? state[side].filter((x) => x !== n) : [...state[side], n];
-  drawPicker(side);
-  render();
+  refresh();
+}
+function refresh() {
+  shown = PAGE;
+  drawTokens("A"); drawTokens("B");
+  renderResults();
+  if (openSide) drawSheet();
 }
 
-function drawPicker(side) {
-  const tiles = candidates(side).map((n) => {
-    const on = state[side].includes(n);
-    const b = el("button", { type: "button", class: "tile" + (on ? " on" : ""), "aria-pressed": String(on), title: n },
-      icon(n), el("span", {}, disp(n)));
-    b.onclick = () => toggle(side, n);
-    return b;
-  });
-  $(side + "-grid").replaceChildren(...(tiles.length ? tiles : [el("p", { class: "none" }, "Aucun Pokémon de ce nom")]));
-  $(side + "-sel").replaceChildren(...state[side].map((n) => {
-    const c = el("button", { type: "button", class: "chip", "aria-label": "Retirer " + disp(n) }, disp(n) + " ×");
-    c.onclick = () => toggle(side, n);
-    return c;
-  }));
-}
-
-for (const side of ["me", "opp"]) {
-  const input = $(side + "-q");
-  input.addEventListener("input", () => drawPicker(side));
-  input.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter") return;
-    e.preventDefault();
-    const first = candidates(side)[0];
-    if (first && !state[side].includes(first)) { input.value = ""; toggle(side, first); }
-    else drawPicker(side);
-  });
-  $(side + "-clear").onclick = () => { state[side] = []; input.value = ""; drawPicker(side); render(); };
-  drawPicker(side);
-}
-for (const id of ["q", "leadOnly", "sort"]) $(id).addEventListener("input", () => render());
-$("more").onclick = () => { shown += PAGE; render(false); };
-render();
+for (const side of ["A", "B"]) $("ball-" + side).onclick = () => openSheet(side);
+$("scrim").onclick = closeSheet;
+$("sheet-close").onclick = closeSheet;
+$("sheet-done").onclick = closeSheet;
+$("sheet-clear").onclick = () => { state[openSide] = []; refresh(); };
+$("sheet-q").addEventListener("input", drawSheet);
+$("sheet-q").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  const first = candidates()[0];
+  if (first && !state[openSide].includes(first)) { $("sheet-q").value = ""; toggle(openSide, first); }
+});
+$("leadOnly").addEventListener("change", () => { state.leadOnly = $("leadOnly").checked; refresh(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("viewer").hidden) closeViewer(); else if (openSide) closeSheet();
+});
+refresh();
