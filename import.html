@@ -3,35 +3,45 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b13">
   <title>VGC Replays · importer un JSON</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="wrap bar"><strong class="logo">VGC Replays</strong><span class="tag">Importer</span><a class="nav" href="index.html">Matchups</a><a class="nav" href="add.html">Ajouter une game</a></div>
-  </header>
+  <header class="topbar"><a class="back" href="index.html">← Replays</a></header>
 
   <main class="wrap">
-    <h1>Importer un JSON</h1>
-    <p class="hint">Sortie du parseur (« champions-replay ») ou export vgcplanner. Tu complètes la vidéo, le gagnant et le début de chaque game, puis tu publies.</p>
+    <h1 class="page-title">Importer un JSON</h1>
+    <p class="hint" style="margin-bottom:1.5rem">Sortie du parseur (« champions-replay ») ou export vgcplanner. Complète la vidéo, le gagnant et le début de chaque game, puis publie.</p>
 
-    <section class="card-box">
-      <h2>1. Fichier</h2>
+    <details class="box" id="gh-box">
+      <summary>1. Connexion GitHub <span id="gh-state" class="hint"></span></summary>
+      <div class="row2" style="margin-top:.8rem">
+        <label class="f">Dépôt (compte/nom)<input id="gh-repo" placeholder="DioXy8/banquePKMN" autocomplete="off"></label>
+        <label class="f">Branche<input id="gh-branch" value="main" autocomplete="off"></label>
+        <label class="f">Jeton GitHub<input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+      </div>
+      <p class="hint">Jeton « fine-grained » limité à ce dépôt, droit <em>Contents : Read and write</em>. Il reste dans ton navigateur.</p>
+      <div><button type="button" class="btn ghost" id="gh-save">Enregistrer</button></div>
+    </details>
+
+    <section class="box">
+      <h2>2. Fichier</h2>
       <label class="drop" id="drop">
         <strong>Glisse un ou plusieurs fichiers .json ici</strong><span>ou clique pour les choisir</span>
         <input id="file" type="file" accept=".json,application/json" multiple>
       </label>
       <label class="f">Ou colle le JSON
-        <textarea id="paste" placeholder='{"format":"vgc-gameplan-planner", ...}'></textarea>
+        <textarea id="paste" placeholder='{"format":"champions-replay", ...}'></textarea>
       </label>
-      <div><button type="button" class="btn alt" id="read-paste">Lire le JSON collé</button></div>
+      <div><button type="button" class="btn ghost" id="read-paste">Lire le JSON collé</button></div>
     </section>
 
-    <section class="card-box">
-      <h2>2. Infos communes <span class="hint">(optionnel : laisse vide pour garder celles du fichier)</span></h2>
+    <section class="box">
+      <h2>3. Infos communes <span class="hint">(optionnel : laisse vide pour garder celles du fichier)</span></h2>
       <div class="row2">
         <label class="f">Lien YouTube<input id="video" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off"></label>
         <label class="f">Joueur<input id="player" autocomplete="off"></label>
@@ -41,16 +51,12 @@
       </div>
     </section>
 
-    <section class="card-box">
-      <h2>3. Games <span id="found" class="hint">Aucune game chargée.</span></h2>
+    <section class="box">
+      <h2>4. Games <span id="found" class="hint">Aucune game chargée.</span></h2>
       <div id="rows"></div>
-    </section>
-
-    <div class="card-box">
-      <p class="hint" id="gh-state"></p>
-      <div><button type="button" class="btn" id="publish" disabled>Publier dans la banque</button> <button type="button" class="btn alt" id="reset">Vider</button></div>
+      <div><button type="button" class="btn primary" id="publish" disabled>Publier dans la banque</button> <button type="button" class="btn ghost" id="reset">Vider</button></div>
       <p id="status" class="status" aria-live="polite"></p>
-    </div>
+    </section>
   </main>
 
   <script src="names.js"></script>
