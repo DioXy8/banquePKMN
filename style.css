@@ -225,3 +225,6 @@ button { cursor: pointer; }
 .card.nov { grid-template-columns: minmax(0, 1fr) auto; }
 .novod { color: var(--muted); font-size: .8rem; text-align: center; }
 @media (max-width: 46rem) { .card.nov { grid-template-columns: 1fr; } }
+
+.tag-local { margin-left: .5rem; padding: .12rem .55rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--muted); font: 700 .62rem var(--font); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; }
