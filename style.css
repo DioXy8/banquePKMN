@@ -40,7 +40,8 @@ button { cursor: pointer; }
   padding: .65rem 1.2rem; border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(9,11,19,.6); backdrop-filter: blur(8px);
   transition: background .2s, color .2s;
 }
-.back { margin-left: 0; }
+.back { margin-left: 0; font-family: inherit; cursor: pointer; }
+.back[hidden] { display: none; }
 .import:hover, .back:hover { background: var(--ink); color: #0b0e17; }
 
 /* ---------- scène : deux Pokéballs ---------- */
