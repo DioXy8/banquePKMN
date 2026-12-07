@@ -243,10 +243,16 @@ function refresh() {
   shown = PAGE;
   drawTokens("A"); drawTokens("B");
   renderResults();
+  $("home").hidden = !(state.A.length || state.B.length);
   if (openSide) drawSheet();
 }
 
 for (const side of ["A", "B"]) $("ball-" + side).onclick = () => openSheet(side);
+$("home").onclick = () => {          // retour à l'accueil : plus aucun filtre
+  state.A = []; state.B = []; state.leadOnly = false;
+  refresh();
+  window.scrollTo({ top: 0 });
+};
 $("scrim").onclick = closeSheet;
 $("sheet-close").onclick = closeSheet;
 $("sheet-done").onclick = closeSheet;
