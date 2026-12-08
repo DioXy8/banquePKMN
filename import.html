@@ -18,19 +18,10 @@
     <h1 class="page-title">Importer un JSON</h1>
     <p class="hint" style="margin-bottom:1.5rem">Sortie du parseur (« champions-replay ») ou export vgcplanner. Complète la vidéo, le gagnant et le début de chaque game, puis enregistre.</p>
 
-    <section class="box" aria-labelledby="mode-title">
-      <h2 id="mode-title">Où enregistrer les replays ?</h2>
-      <div class="choice" role="radiogroup" aria-labelledby="mode-title">
-        <label class="opt" id="opt-private">
-          <input type="radio" name="mode" value="private">
-          <span><strong>Privé</strong><small>Sur cet ordinateur seulement. Personne d'autre ne les voit. Aucun jeton nécessaire.</small></span>
-        </label>
-        <label class="opt" id="opt-public">
-          <input type="radio" name="mode" value="public">
-          <span><strong>Public</strong><small>Visible par tout le monde, publié sur GitHub. Demande la connexion avec ton jeton.</small></span>
-        </label>
-      </div>
-    </section>
+    <div class="mode" role="radiogroup" aria-label="Où enregistrer les replays ?">
+      <label class="opt" id="opt-private"><input type="radio" name="mode" value="private"><span>Privé</span></label>
+      <label class="opt" id="opt-public"><input type="radio" name="mode" value="public"><span>Public</span></label>
+    </div>
 
     <details class="box" id="gh-box" hidden>
       <summary>Connexion GitHub <span id="gh-state" class="hint"></span></summary>
