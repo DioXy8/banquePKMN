@@ -74,10 +74,12 @@ function teamRow(g, side) {
 }
 
 function thumb(g) {
-  const id = parseId(g.vod);
-  if (!id) return null;          // pas de vidéo : pas de vignette (carte compacte)
-  const b = el("button", { type: "button", class: "thumb", "aria-label": "Regarder la VOD" },
-    el("img", { src: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, alt: "", loading: "lazy" }),
+  const v = videoRef(g.vod);
+  if (!v) return null;          // pas de vidéo : pas de vignette (carte compacte)
+  const b = el("button", { type: "button", class: "thumb" + (v.kind === "twitch" ? " tw" : ""), "aria-label": "Regarder la VOD" },
+    v.kind === "youtube"
+      ? el("img", { src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: "", loading: "lazy" })
+      : el("span", { class: "twlabel" }, "Twitch"),          // Twitch n'a pas de vignette publique par identifiant
     el("span", { class: "play" }, "▶"));
   if (startOf(g.vod)) b.append(el("span", { class: "tc" }, timecode(g.vod)));
   b.onclick = () => openViewer(g);
@@ -108,10 +110,10 @@ function deleteLocal(g) {
 }
 
 function card(g) {
-  const watch = parseId(g.vod)
+  const watch = videoRef(g.vod)
     ? el("button", { type: "button", class: "btn primary" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
     : el("span", { class: "novod" }, "Pas de VOD");
-  if (parseId(g.vod)) watch.onclick = () => openViewer(g);
+  if (videoRef(g.vod)) watch.onclick = () => openViewer(g);
   const copy = el("button", { type: "button", class: "btn ghost small" }, "Copier le JSON");
   copy.onclick = () => copyJson(g, copy);
 
@@ -133,7 +135,7 @@ function card(g) {
     plan.addEventListener("toggle", () => {
       if (!plan.open || plan.dataset.done) return;
       plan.dataset.done = "1";
-      const who = { me: g.me, opp: g.opponent, jump: parseId(g.vod) ? (sec, label) => jumpTo(g, sec, label) : null };
+      const who = { me: g.me, opp: g.opponent, jump: videoRef(g.vod) ? (sec, label) => jumpTo(g, sec, label) : null };
       g.flow.forEach((n) => plan.append(chain(n, 1, who)));
       plan.append(el("details", { class: "sets" }, el("summary", {}, "Sets"),
         el("pre", {}, `${g.me}\n\n` + g.myPaste), el("pre", {}, `${g.opponent}\n\n` + g.oppPaste)));
@@ -144,12 +146,17 @@ function card(g) {
 }
 
 /* ---------- lecteur intégré (un bouton par game du même match) ---------- */
-const embedUrl = (url) => `https://www.youtube-nocookie.com/embed/${parseId(url)}?start=${startOf(url)}&autoplay=1&rel=0`;
+function embedUrl(url) {
+  const v = videoRef(url), t = startOf(url);
+  if (v.kind === "twitch") return `https://player.twitch.tv/?video=v${v.id}&parent=${encodeURIComponent(location.hostname)}&time=${hms(t)}&autoplay=true`;
+  return `https://www.youtube-nocookie.com/embed/${v.id}?start=${t}&autoplay=1&rel=0`;
+}
 function loadVideo(g) {
   $("viewer-title").textContent = `${g.me} vs ${g.opponent} · ${g.name}`;
   $("viewer-frame").src = embedUrl(g.vod);
   $("viewer-yt").href = g.vod;
-  const list = games.filter((x) => x.matchKey === g.matchKey && parseId(x.vod));
+  $("viewer-yt").textContent = videoRef(g.vod).kind === "twitch" ? "Ouvrir sur Twitch" : "Ouvrir sur YouTube";
+  const list = games.filter((x) => x.matchKey === g.matchKey && videoRef(x.vod));
   if (g.matchVod && startOf(g.matchVod)) list.unshift({ ...g, name: "Début du match", vod: g.matchVod, isMatch: true });
   $("viewer-games").replaceChildren(...(list.length > 1 ? list.map((x) => {
     const on = x.isMatch ? g.isMatch : x === g;
