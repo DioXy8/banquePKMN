@@ -96,9 +96,9 @@ $("reset").onclick = () => { imports.length = 0; refresh(); status(""); };
 
 // Valide les champs et applique les modifications aux JSON importés (commun aux deux enregistrements)
 function applyEdits() {
-  const raw = $("video").value.trim(), vid = parseId(raw);
-  if (raw && !vid) { status("Lien YouTube non reconnu.", false); return false; }
-  const url = vid ? `https://www.youtube.com/watch?v=${vid}` : "";
+  const raw = $("video").value.trim(), ref = raw ? videoRef(raw) : null;
+  if (raw && !ref) { status("Lien YouTube ou Twitch non reconnu.", false); return false; }
+  const url = ref ? ref.url : "";
   const times = [];
   for (const r of rows) {
     const v = r.time.value.trim(), t = v ? parseTime(v) : null;
@@ -114,7 +114,7 @@ function applyEdits() {
       d.game = d.game || {}; d.source = d.source || {}; d.players = d.players || {};
       if (r.win.value) d.game.winner = r.win.value; else delete d.game.winner;
       if (times[i] !== null) d.game.start = times[i];
-      if (vid) { d.source.id = vid; d.source.url = url; }
+      if (ref) { d.source.id = ref.id; d.source.url = ref.url; d.source.kind = ref.kind; }
       if (ev) d.source.title = ev;
       if (dt) d.source.upload_date = dt.replace(/-/g, "");
       if (pl) (d.players.me = d.players.me || {}).name = pl;
@@ -123,8 +123,8 @@ function applyEdits() {
     }
     const { tab, plan, team, data } = r;
     if (r.win.value) tab.result = r.win.value; else delete tab.result;
-    const info = data.analysis?.source || {};
-    const b = url || stripT(tab.vod || plan.vod || ytUrl(info.id, 0));
+    const infoRef = sourceRef(data.analysis?.source || {});
+    const b = url || stripT(tab.vod || plan.vod || (infoRef ? infoRef.url : ""));
     if (b && times[i] !== null) tab.vod = withT(b, times[i]);
     else if (url) tab.vod = url;
     if (url) plan.vod = url;
