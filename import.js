@@ -139,7 +139,7 @@ function applyEdits() {
 // Publier pour tout le monde : écrit dans index.js sur GitHub
 $("publish").onclick = async () => {
   const c = cfg();
-  if (!c.repo || !c.token) return status("Connecte GitHub d'abord (étape 1).", false);
+  if (!c.repo || !c.token) return status("Renseigne d'abord ton dépôt et ton jeton GitHub (section « Connexion GitHub »).", false);
   if (!applyEdits()) return;
   $("publish").disabled = true;
   status("Publication…");
@@ -179,6 +179,25 @@ $("local-clear").onclick = () => {
   saveLocal([]);
   showLocal();
 };
+
+// Privé (ce navigateur) ou public (GitHub) : choisi tout en haut, mémorisé ; en privé, aucune trace du jeton
+const MODE_KEY = "vgc-mode";
+function applyMode(mode) {
+  const pub = mode === "public";
+  document.querySelector(`input[name="mode"][value="${mode}"]`).checked = true;
+  $("opt-private").classList.toggle("on", !pub);
+  $("opt-public").classList.toggle("on", pub);
+  $("gh-box").hidden = !pub;
+  $("publish").hidden = !pub;
+  $("save-local").hidden = pub;
+  $("local-box").hidden = pub;
+  status("");
+  try { localStorage.setItem(MODE_KEY, mode); } catch (e) { /* ignoré */ }
+}
+for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListener("change", () => applyMode(r.value));
+let savedMode = "private";
+try { savedMode = localStorage.getItem(MODE_KEY) === "public" ? "public" : "private"; } catch (e) { /* ignoré */ }
 showCfg();
 showLocal();
 refresh();
+applyMode(savedMode);
