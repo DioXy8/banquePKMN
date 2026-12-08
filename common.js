@@ -26,12 +26,7 @@ function base(n) {
   return n.replace(/-Mega(-[XY])?$/, "");
 }
 
-function timecode(url) {
-  const m = /[?&#]t=(\d+)/.exec(url);
-  if (!m) return "";
-  const t = +m[1], h = Math.floor(t / 3600), mi = Math.floor((t % 3600) / 60), se = t % 60;
-  return (h ? h + ":" + String(mi).padStart(2, "0") : mi) + ":" + String(se).padStart(2, "0");
-}
+function timecode(url) { const t = startOf(url); return t ? fmt(t) : ""; }
 
 function el(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
@@ -53,11 +48,29 @@ function icon(n, cls = "") {
 }
 
 /* ---------- vidéo / temps ---------- */
-const parseId = (u = "") => {
-  const m = /(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/.exec(u) || /^([A-Za-z0-9_-]{11})$/.exec(u.trim());
-  return m ? m[1] : "";
-};
-const startOf = (url) => { const m = /[?&#]t=(\d+)/.exec(url || ""); return m ? +m[1] : 0; };
+// Reconnaît un lien YouTube ou Twitch (VOD) et renvoie { kind, id, url } ou null
+function videoRef(u = "") {
+  const s = String(u).trim();
+  const tw = /twitch\.tv\/videos\/(\d+)/i.exec(s) || /twitch\.tv\/[^/?#]+\/v\/(\d+)/i.exec(s) || (/twitch\.tv/i.test(s) ? /[?&]video=v?(\d+)/i.exec(s) : null);
+  if (tw) return { kind: "twitch", id: tw[1], url: `https://www.twitch.tv/videos/${tw[1]}` };
+  const yt = /(?:v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([A-Za-z0-9_-]{11})/.exec(s) || /^(?!\d+$)([A-Za-z0-9_-]{11})$/.exec(s);
+  return yt ? { kind: "youtube", id: yt[1], url: `https://www.youtube.com/watch?v=${yt[1]}` } : null;
+}
+const parseId = (u = "") => { const v = videoRef(u); return v && v.kind === "youtube" ? v.id : ""; };   // YouTube seulement (compat)
+// "source" d'un JSON (parseur / analysis) -> référence vidéo
+const sourceRef = (src = {}) => videoRef(src.url || "") ||
+  (src.id ? { kind: src.kind === "twitch" ? "twitch" : "youtube", id: String(src.id), url: src.kind === "twitch" ? `https://www.twitch.tv/videos/${src.id}` : `https://www.youtube.com/watch?v=${src.id}` } : null);
+
+// temps dans l'URL : t=123, t=123s (YouTube) ou t=1h2m3s (Twitch)
+function startOf(url) {
+  const m = /[?&#]t=([0-9hms]+)/i.exec(url || "");
+  if (!m) return 0;
+  const v = m[1];
+  if (/^\d+s?$/i.test(v)) return parseInt(v, 10);
+  const h = /(\d+)h/i.exec(v), mi = /(\d+)m/i.exec(v), s = /(\d+)s/i.exec(v);
+  return (h ? +h[1] * 3600 : 0) + (mi ? +mi[1] * 60 : 0) + (s ? +s[1] : 0);
+}
+const hms = (t) => { t = Math.floor(t); return `${Math.floor(t / 3600)}h${Math.floor((t % 3600) / 60)}m${t % 60}s`; };
 const fmt = (t) => {
   const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
   return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
@@ -72,9 +85,9 @@ function parseTime(str) {
 let matchCounter = 0;
 const ymd = (s = "") => (/^\d{8}$/.test(s) ? `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6)}` : "");
 const cleanPaste = (p = "") => p.split("\n").filter((l) => !/^-\s*$/.test(l) && !/^Ability: No Ability\s*$/.test(l)).join("\n").replace(/\n{3,}/g, "\n\n").trim();
-const ytUrl = (id, t) => (id ? `https://www.youtube.com/watch?v=${id}&t=${Math.floor(t || 0)}` : "");
-const stripT = (u) => u.replace(/([?&#])t=\d+s?&?/, "$1").replace(/[?&#]$/, "");
-const withT = (u, t) => { const b = stripT(u); return b + (b.includes("?") ? "&" : "?") + "t=" + Math.floor(t); };
+const videoUrl = (ref, t) => (ref ? withT(ref.url, t || 0) : "");
+const stripT = (u) => u.replace(/([?&#])t=[0-9hms]+&?/i, "$1").replace(/[?&#]$/, "");
+const withT = (u, t) => { const b = stripT(u); return b + (b.includes("?") ? "&" : "?") + "t=" + (/twitch\.tv/i.test(b) ? hms(t) : Math.floor(t)); };
 const compact = (a) => (a || []).filter(Boolean);
 const isReplay = (o) => !!o && (o.format === "champions-replay" || (Array.isArray(o.turns) && !!o.players));
 
@@ -82,7 +95,7 @@ const isReplay = (o) => !!o && (o.format === "champions-replay" || (Array.isArra
 function replayGame(r) {
   const src = r.source || {}, pl = r.players || {}, gm = r.game || {};
   const me = pl.me?.name || "Joueur 1", opponent = pl.opp?.name || "Joueur 2";
-  const id = src.id || parseId(src.url || "");
+  const ref = sourceRef(src);
   let node = null;
   const turns = r.turns || [];
   for (let i = turns.length - 1; i >= 0; i--) {
@@ -92,7 +105,7 @@ function replayGame(r) {
     me, opponent, archetype: "", channel: src.channel || "", event: src.title || "", round: "",
     name: gm.name || "Replay", date: ymd(src.upload_date),
     winner: gm.winner === "me" ? me : gm.winner === "opp" ? opponent : "",
-    vod: ytUrl(id, gm.start ?? src.start), matchVod: "", matchKey: ++matchCounter,
+    vod: videoUrl(ref, gm.start ?? src.start), matchVod: "", matchKey: ++matchCounter,
     sel: {
       me: { lead: compact(pl.me?.lead), back: compact(pl.me?.back) },
       opp: { lead: compact(pl.opp?.lead), back: compact(pl.opp?.back) },
@@ -107,6 +120,7 @@ function normalize(data) {
   if (isReplay(data)) return [replayGame(data)];
   const out = [];
   const info = data.analysis?.source || {};
+  const infoRef = sourceRef(info);
   const pairs = (data.teams || []).flatMap((t) => (t.plans || []).map((p) => [t, p]));
   const eventOf = (p) => p.event || fix(p.opponent?.name).split(" · ").slice(1).join(" · ");
   const defaultEvent = pairs.map(([, p]) => eventOf(p)).find(Boolean) || "";
@@ -150,7 +164,7 @@ function normalize(data) {
       out.push({
         me, opponent, archetype, channel: info.channel || "", event, round, name,
         date: plan.date || ymd(info.upload_date), winner,
-        vod: tab.vod || plan.vod || ytUrl(info.id, info.start),
+        vod: tab.vod || plan.vod || videoUrl(infoRef, info.start),
         matchVod: plan.vod || "", matchKey,
         sel: {
           me: { lead: compact(s.me?.lead), back: compact(s.me?.back) },
