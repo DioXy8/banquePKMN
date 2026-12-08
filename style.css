@@ -237,3 +237,6 @@ button { cursor: pointer; }
 .opt:hover { color: var(--ink); }
 .opt.on { background: var(--ink); color: #0b0e17; }
 .opt:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+
+.thumb.tw { background: linear-gradient(135deg, #2b1f55, #6441a5); }
+.thumb .twlabel { position: absolute; left: .6rem; top: .5rem; font: 700 .8rem var(--font-display); letter-spacing: .06em; color: rgba(255,255,255,.85); }
