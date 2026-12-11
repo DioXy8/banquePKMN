@@ -13,16 +13,17 @@
 <body>
   <div class="bg" aria-hidden="true"><i class="da"></i><i class="db"></i><i class="cut"></i><b class="ruler"></b></div>
   <header class="topbar">
-    <button type="button" class="back" id="home" hidden>← Accueil</button>
-    <a class="import" href="import.html">Importer un JSON</a>
+    <button type="button" class="back" id="home" hidden data-i18n="home">← Accueil</button>
+    <select id="lang" class="lang" data-i18n-aria="lang_label" aria-label="Langue"></select>
+    <a class="import" href="import.html" data-i18n="import">Importer un JSON</a>
   </header>
 
   <main class="stage" id="stage" data-state="idle">
-    <h1 class="sr-only">VGC Replays : recherche de matchups</h1>
+    <h1 class="sr-only" data-i18n="h1">VGC Replays : recherche de matchups</h1>
 
     <section class="arena" aria-label="Choix des Pokémon">
       <div class="side" data-side="A">
-        <button type="button" class="ball" id="ball-A" data-active="false" aria-haspopup="dialog" aria-label="Choisir les Pokémon du côté gauche">
+        <button type="button" class="ball" id="ball-A" data-active="false" aria-haspopup="dialog" data-i18n-aria="ball_left" aria-label="Choisir les Pokémon du côté gauche">
           <svg viewBox="0 0 200 200" aria-hidden="true">
             <defs>
               <radialGradient id="top-A" cx="32%" cy="22%" r="90%"><stop offset="0" style="stop-color:#8fb0ff"/><stop offset="1" style="stop-color:#2f55e0"/></radialGradient>
@@ -43,7 +44,7 @@
       <div class="vs" aria-hidden="true">VS</div>
 
       <div class="side" data-side="B">
-        <button type="button" class="ball" id="ball-B" data-active="false" aria-haspopup="dialog" aria-label="Choisir les Pokémon du côté droit">
+        <button type="button" class="ball" id="ball-B" data-active="false" aria-haspopup="dialog" data-i18n-aria="ball_right" aria-label="Choisir les Pokémon du côté droit">
           <svg viewBox="0 0 200 200" aria-hidden="true">
             <defs>
               <radialGradient id="top-B" cx="32%" cy="22%" r="90%"><stop offset="0" style="stop-color:#ffc07a"/><stop offset="1" style="stop-color:#f0620f"/></radialGradient>
@@ -65,7 +66,7 @@
     <section class="results" id="results" hidden>
       <p class="count" id="count" aria-live="polite"></p>
       <div id="list" class="list"></div>
-      <p class="noresult" id="noresult" hidden>Aucun replay disponible</p>
+      <p class="noresult" id="noresult" hidden data-i18n="noresult">Aucun replay disponible</p>
       <p class="center"><button type="button" id="more" class="btn ghost" hidden></button></p>
     </section>
   </main>
@@ -75,14 +76,14 @@
     <section class="panel" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
       <header class="phead">
         <h2 id="sheet-title">Pokémon · côté gauche</h2>
-        <button type="button" class="iconbtn" id="sheet-close" aria-label="Fermer">✕</button>
+        <button type="button" class="iconbtn" id="sheet-close" data-i18n-aria="close" aria-label="Fermer">✕</button>
       </header>
-      <input id="sheet-q" type="search" placeholder="Chercher un Pokémon (FR ou EN)" autocomplete="off" aria-label="Chercher un Pokémon">
-      <label class="switch"><input type="checkbox" id="leadOnly"><span>Seulement en lead</span></label>
-      <div id="sheet-sel" class="chips" aria-label="Pokémon choisis"></div>
+      <input id="sheet-q" type="search" data-i18n-ph="search_ph" data-i18n-aria="search_ph" placeholder="Chercher un Pokémon" autocomplete="off" aria-label="Chercher un Pokémon">
+      <label class="switch"><input type="checkbox" id="leadOnly"><span data-i18n="lead_only">Seulement en lead</span></label>
+      <div id="sheet-sel" class="chips" data-i18n-aria="chosen_aria" aria-label="Pokémon choisis"></div>
       <div id="sheet-grid" class="grid"></div>
       <footer class="pfoot">
-        <button type="button" class="btn ghost" id="sheet-clear">Effacer</button>
+        <button type="button" class="btn ghost" id="sheet-clear" data-i18n="clear">Effacer</button>
         <button type="button" class="btn primary" id="sheet-done">Terminer</button>
       </footer>
     </section>
@@ -93,16 +94,17 @@
       <div class="vbar">
         <strong id="viewer-title"></strong>
         <a id="viewer-yt" target="_blank" rel="noopener">Ouvrir sur YouTube</a>
-        <button type="button" class="iconbtn" id="viewer-close" aria-label="Fermer la vidéo">✕</button>
+        <button type="button" class="iconbtn" id="viewer-close" data-i18n-aria="close_video" aria-label="Fermer la vidéo">✕</button>
       </div>
       <div id="viewer-games" class="vgames"></div>
-      <div class="vframe"><iframe id="viewer-frame" title="Lecteur YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+      <div class="vframe"><iframe id="viewer-frame" data-i18n-title="video_frame" title="Lecteur vidéo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
     </div>
   </div>
 
   <script src="names.js"></script>
   <script src="legal.js"></script>
   <script src="index.js"></script>
+  <script src="i18n.js"></script>
   <script src="common.js"></script>
   <script src="app.js"></script>
 </body>
