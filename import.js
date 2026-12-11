@@ -12,7 +12,7 @@ function showCfg() {
   $("gh-repo").value = c.repo || "DioXy8/banquePKMN";
   $("gh-branch").value = c.branch || "main";
   $("gh-token").value = c.token || "";
-  $("gh-state").textContent = c.repo && c.token ? "· connecté à " + c.repo : "· à renseigner une fois";
+  $("gh-state").textContent = c.repo && c.token ? t("gh_state_ok", { repo: c.repo }) : t("gh_state_todo");
   $("gh-box").open = !(c.repo && c.token);
 }
 $("gh-save").onclick = () => {
@@ -20,27 +20,27 @@ $("gh-save").onclick = () => {
     repo: $("gh-repo").value.trim(), branch: $("gh-branch").value.trim() || "main", token: $("gh-token").value.trim(),
   }));
   showCfg();
-  status("Réglages enregistrés.", true);
+  status(t("s_cfg_saved"), true);
 };
 
 function addData(text, name) {
   let obj;
-  try { obj = JSON.parse(text); } catch (e) { throw new Error(`${name} : JSON invalide.`); }
+  try { obj = JSON.parse(text); } catch (e) { throw new Error(t("e_json", { name })); }
   for (const o of Array.isArray(obj) ? obj : [obj]) {
-    if (!isReplay(o) && !(o && Array.isArray(o.teams))) throw new Error(`${name} : format non reconnu (ni « champions-replay », ni export vgcplanner).`);
+    if (!isReplay(o) && !(o && Array.isArray(o.teams))) throw new Error(t("e_format", { name }));
     imports.push({ name, data: o });
   }
 }
 
 const label = (a) => (a || []).filter(Boolean).map((n) => disp(base(n))).join(", ");
 const winSelect = (aName, bName, aVal, bVal, cur) => {
-  const s = el("select", { "aria-label": "Gagnant" },
-    el("option", { value: "" }, "Gagnant : non renseigné"), el("option", { value: aVal }, aName), el("option", { value: bVal }, bName));
+  const s = el("select", { "aria-label": t("winner_aria") },
+    el("option", { value: "" }, t("winner_none")), el("option", { value: aVal }, aName), el("option", { value: bVal }, bName));
   s.value = cur || "";
   return s;
 };
 const timeInput = (t0) => {
-  const i = el("input", { placeholder: "Début ex : 1:02:05", "aria-label": "Début de la game", autocomplete: "off" });
+  const i = el("input", { placeholder: t("time_ph"), "aria-label": t("time_aria"), autocomplete: "off" });
   if (t0) i.value = fmt(t0);
   return i;
 };
@@ -70,7 +70,7 @@ function refresh() {
       box.append(line(`${g.me} vs ${g.opponent} · ${g.name}`, `${label(g.sel.me.lead)} vs ${label(g.sel.opp.lead)}`, win, time));
     }
   }
-  $("found").textContent = rows.length ? `${rows.length} game${rows.length > 1 ? "s" : ""} trouvée${rows.length > 1 ? "s" : ""}` : "Aucune game chargée.";
+  $("found").textContent = rows.length ? tp("g_found", rows.length) : t("g_none");
   $("publish").disabled = !rows.length;
   $("save-local").disabled = !rows.length;
 }
@@ -88,7 +88,7 @@ $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").cl
 $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
 $("drop").addEventListener("drop", (e) => { e.preventDefault(); $("drop").classList.remove("over"); handleFiles([...e.dataTransfer.files]); });
 $("read-paste").onclick = () => {
-  try { addData($("paste").value, "JSON collé"); $("paste").value = ""; status(""); } catch (e) { status(e.message, false); }
+  try { addData($("paste").value, "JSON"); $("paste").value = ""; status(""); } catch (e) { status(e.message, false); }
   showCfg();
 refresh();
 };
@@ -97,13 +97,13 @@ $("reset").onclick = () => { imports.length = 0; refresh(); status(""); };
 // Valide les champs et applique les modifications aux JSON importés (commun aux deux enregistrements)
 function applyEdits() {
   const raw = $("video").value.trim(), ref = raw ? videoRef(raw) : null;
-  if (raw && !ref) { status("Lien YouTube ou Twitch non reconnu.", false); return false; }
+  if (raw && !ref) { status(t("e_video"), false); return false; }
   const url = ref ? ref.url : "";
   const times = [];
   for (const r of rows) {
-    const v = r.time.value.trim(), t = v ? parseTime(v) : null;
-    if (v && t === null) { status(`Début invalide : « ${v} » (ex : 1:02:05).`, false); return false; }
-    times.push(t);
+    const v = r.time.value.trim(), secs = v ? parseTime(v) : null;
+    if (v && secs === null) { status(t("e_time", { v }), false); return false; }
+    times.push(secs);
   }
   const ev = $("ev").value.trim(), dt = $("dt").value, pl = $("player").value.trim(), op = $("opp").value.trim();
   const plans = new Set(rows.filter((r) => r.kind === "planner").map((r) => r.plan));
@@ -139,13 +139,13 @@ function applyEdits() {
 // Publier pour tout le monde : écrit dans index.js sur GitHub
 $("publish").onclick = async () => {
   const c = cfg();
-  if (!c.repo || !c.token) return status("Renseigne d'abord ton dépôt et ton jeton GitHub (section « Connexion GitHub »).", false);
+  if (!c.repo || !c.token) return status(t("e_gh"), false);
   if (!applyEdits()) return;
   $("publish").disabled = true;
-  status("Publication…");
+  status(t("s_publishing"));
   try {
     await appendExports(imports.map((i) => i.data), `import de ${rows.length} game${rows.length > 1 ? "s" : ""}`);
-    status(`Publié : ${rows.length} game${rows.length > 1 ? "s" : ""}. Visible sur le site dans environ une minute.`, true);
+    status(tp("s_published", rows.length), true);
     imports.length = 0;
     refresh();
   } catch (e) {
@@ -158,9 +158,7 @@ $("publish").onclick = async () => {
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function showLocal() {
   const n = localExports().length;
-  $("local-info").textContent = n
-    ? `${n} import${n > 1 ? "s" : ""} gardé${n > 1 ? "s" : ""} dans ce navigateur (visible${n > 1 ? "s" : ""} uniquement par toi). Tu peux les supprimer un par un depuis la page d'accueil.`
-    : "Aucun replay gardé sur cet ordinateur.";
+  $("local-info").textContent = n ? tp("l_info", n) : t("l_none");
   $("local-clear").hidden = !n;
 }
 $("save-local").onclick = () => {
@@ -168,14 +166,14 @@ $("save-local").onclick = () => {
   const entries = imports.map((i) => ({ ...i.data, _localId: newId() }));
   const count = rows.length;
   try { addLocal(entries); }
-  catch (e) { return status("Le stockage de ce navigateur est plein : supprime des replays locaux ou publie-les sur GitHub.", false); }
-  status(`Gardé sur cet ordinateur : ${count} game${count > 1 ? "s" : ""}. Retourne à l'accueil pour les voir (personne d'autre ne les verra).`, true);
+  catch (e) { return status(t("e_full"), false); }
+  status(tp("s_local", count), true);
   imports.length = 0;
   refresh();
   showLocal();
 };
 $("local-clear").onclick = () => {
-  if (!confirm("Supprimer tous les replays gardés sur cet ordinateur ?")) return;
+  if (!confirm(t("l_confirm"))) return;
   saveLocal([]);
   showLocal();
 };
@@ -201,3 +199,5 @@ showCfg();
 showLocal();
 refresh();
 applyMode(savedMode);
+langHooks.push(() => { showCfg(); showLocal(); refresh(); status(""); });
+initLang();
