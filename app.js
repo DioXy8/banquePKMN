@@ -1,7 +1,7 @@
 /* Données : index.js remplit window.VGC_EXPORTS ; utilitaires dans common.js. */
 const state = { A: [], B: [], leadOnly: false };
 const LEGAL = window.VGC_LEGAL || [];
-const sortFr = (arr) => [...new Set(arr)].sort((x, y) => disp(x).localeCompare(disp(y), "fr"));
+const sortFr = (arr) => [...new Set(arr)].sort((x, y) => disp(x).localeCompare(disp(y), LANG));
 let games = [], POOL = [];
 // replays publics (index.js) + replays gardés sur cet ordinateur (navigateur)
 function buildGames() {
@@ -11,23 +11,22 @@ function buildGames() {
   POOL = sortFr([...LEGAL, ...games.flatMap((g) => ["me", "opp"].flatMap((s) => [...g.sel[s].lead, ...g.sel[s].back])).map(base)]);
 }
 buildGames();
-const SIDE = { A: "gauche", B: "droit" };
 
 /* ---------- plan tour par tour ---------- */
 function actionText(a) {
   if (a.kind !== "switch" && !a.move) return null;
   let s = a.kind === "switch"
     ? `${a.mon} ⇄ ${a.target}`
-    : `${a.mon}${a.kind === "mega" ? " (méga)" : ""} : ${a.move}${a.target ? " → " + a.target : ""}`;
-  if (a.pivot) s += ` (pivot : ${a.pivot})`;
-  for (const [t, v] of Object.entries(a.outcome?.targets || {})) {
-    const bits = [...(v.effects || []), v.crit ? "crit" : "", v.hp === 0 ? "KO" : v.hp != null ? v.hp + " %" : ""].filter(Boolean);
-    if (bits.length) s += ` [${t} : ${bits.join(", ")}]`;
+    : `${a.mon}${a.kind === "mega" ? ` (${t("mega")})` : ""} : ${a.move}${a.target ? " → " + a.target : ""}`;
+  if (a.pivot) s += ` (${t("pivot", { x: a.pivot })})`;
+  for (const [tg, v] of Object.entries(a.outcome?.targets || {})) {
+    const bits = [...(v.effects || []), v.crit ? "crit" : "", v.hp === 0 ? t("ko") : v.hp != null ? v.hp + " %" : ""].filter(Boolean);
+    if (bits.length) s += ` [${tg} : ${bits.join(", ")}]`;
   }
   return s;
 }
 
-function turnEl(node, t, who) {
+function turnEl(node, turn, who) {
   const col = (side, label) => {
     const c = el("div", { class: "col " + side }, el("h4", {}, label));
     for (const a of (node.actions || []).filter((x) => x.side === side)) {
@@ -38,23 +37,23 @@ function turnEl(node, t, who) {
   };
   const hasT = node.start != null && who.jump;
   const tn = hasT
-    ? el("button", { type: "button", class: "tn tcbtn", title: "Voir ce tour dans la vidéo" }, "T" + t, el("small", {}, fmt(Math.floor(node.start))))
-    : el("span", { class: "tn" }, "T" + t);
-  if (hasT) tn.onclick = () => who.jump(Math.floor(node.start), "T" + t);
+    ? el("button", { type: "button", class: "tn tcbtn", title: t("see_turn") }, "T" + turn, el("small", {}, fmt(Math.floor(node.start))))
+    : el("span", { class: "tn" }, "T" + turn);
+  if (hasT) tn.onclick = () => who.jump(Math.floor(node.start), "T" + turn);
   const box = el("div", { class: "turn" }, tn, col("me", who.me), col("opp", who.opp));
   const extra = [node.title, node.note].filter(Boolean).join(" — ");
   if (extra) box.append(el("p", { class: "tnote" }, extra));
   return box;
 }
 
-function chain(node, t, who) {
+function chain(node, turn, who) {
   const box = el("div", { class: "chain" });
-  for (let cur = node; cur; t++) {
-    box.append(turnEl(cur, t, who));
+  for (let cur = node; cur; turn++) {
+    box.append(turnEl(cur, turn, who));
     const kids = cur.children || [];
     if (kids.length > 1) {
       kids.forEach((k, i) =>
-        box.append(el("div", { class: "branch" }, el("p", { class: "bl" }, `Variante ${i + 1}`), chain(k, t + 1, who))));
+        box.append(el("div", { class: "branch" }, el("p", { class: "bl" }, t("variant", { n: i + 1 })), chain(k, turn + 1, who))));
       break;
     }
     cur = kids[0];
@@ -76,7 +75,7 @@ function teamRow(g, side) {
 function thumb(g) {
   const v = videoRef(g.vod);
   if (!v) return null;          // pas de vidéo : pas de vignette (carte compacte)
-  const b = el("button", { type: "button", class: "thumb" + (v.kind === "twitch" ? " tw" : ""), "aria-label": "Regarder la VOD" },
+  const b = el("button", { type: "button", class: "thumb" + (v.kind === "twitch" ? " tw" : ""), "aria-label": t("watch_vod") },
     v.kind === "youtube"
       ? el("img", { src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: "", loading: "lazy" })
       : el("span", { class: "twlabel" }, "Twitch"),          // Twitch n'a pas de vignette publique par identifiant
@@ -97,13 +96,13 @@ function gameJson(g) {
 }
 async function copyJson(g, btn) {
   const ok = await copyText(JSON.stringify(gameJson(g), null, 2));
-  btn.textContent = ok ? "Copié ✓" : "Copie impossible";
-  setTimeout(() => { btn.textContent = "Copier le JSON"; }, 1600);
+  btn.textContent = ok ? t("copied") : t("copy_fail");
+  setTimeout(() => { btn.textContent = t("copy_json"); }, 1600);
 }
 
 function deleteLocal(g) {
   const n = games.filter((x) => x.local && x.localId === g.localId).length;
-  if (!confirm(`Supprimer ce replay gardé sur cet ordinateur${n > 1 ? ` (avec les ${n - 1} autre(s) game(s) du même import)` : ""} ?`)) return;
+  if (!confirm(n > 1 ? t("confirm_delete_n", { n: n - 1 }) : t("confirm_delete"))) return;
   saveLocal(localExports().filter((e) => e._localId !== g.localId));
   buildGames();
   refresh();
@@ -111,33 +110,33 @@ function deleteLocal(g) {
 
 function card(g) {
   const watch = videoRef(g.vod)
-    ? el("button", { type: "button", class: "btn primary" }, "Regarder" + (startOf(g.vod) ? " à " + timecode(g.vod) : ""))
-    : el("span", { class: "novod" }, "Pas de VOD");
+    ? el("button", { type: "button", class: "btn primary" }, startOf(g.vod) ? t("watch_at", { t: timecode(g.vod) }) : t("watch"))
+    : el("span", { class: "novod" }, t("no_vod"));
   if (videoRef(g.vod)) watch.onclick = () => openViewer(g);
-  const copy = el("button", { type: "button", class: "btn ghost small" }, "Copier le JSON");
+  const copy = el("button", { type: "button", class: "btn ghost small" }, t("copy_json"));
   copy.onclick = () => copyJson(g, copy);
 
   const players = el("p", { class: "players" }, `${g.me} vs ${g.opponent}` + (g.archetype ? ` · ${g.archetype}` : ""));
-  if (g.local) players.append(el("span", { class: "tag-local", title: "Enregistré sur cet ordinateur uniquement" }, "Local"));
+  if (g.local) players.append(el("span", { class: "tag-local", title: t("local_title") }, t("local_badge")));
   const body = el("div", { class: "body" },
     players,
     el("p", { class: "meta" }, [g.channel, g.event, g.round, g.name, g.date].filter(Boolean).join(" · ")),
     el("div", { class: "teams" }, teamRow(g, "me"), teamRow(g, "opp")));
-  if (g.winner) body.append(el("p", { class: "winner" }, "Gagnant : " + g.winner));
+  if (g.winner) body.append(el("p", { class: "winner" }, t("winner", { name: g.winner })));
 
   const th = thumb(g);
   const c = el("article", { class: "card" + (th ? "" : " nov") }, ...(th ? [th] : []), body, el("div", { class: "act" }, watch, copy,
-      ...(g.local ? [el("button", { type: "button", class: "btn ghost small" }, "Supprimer (local)")] : [])));
+      ...(g.local ? [el("button", { type: "button", class: "btn ghost small" }, t("delete_local"))] : [])));
   if (g.local) c.querySelector(".act").lastChild.onclick = () => deleteLocal(g);
 
   if (g.flow.length) {
-    const plan = el("details", { class: "plan" }, el("summary", {}, "Plan de la game"));
+    const plan = el("details", { class: "plan" }, el("summary", {}, t("plan")));
     plan.addEventListener("toggle", () => {
       if (!plan.open || plan.dataset.done) return;
       plan.dataset.done = "1";
       const who = { me: g.me, opp: g.opponent, jump: videoRef(g.vod) ? (sec, label) => jumpTo(g, sec, label) : null };
       g.flow.forEach((n) => plan.append(chain(n, 1, who)));
-      plan.append(el("details", { class: "sets" }, el("summary", {}, "Sets"),
+      plan.append(el("details", { class: "sets" }, el("summary", {}, t("sets")),
         el("pre", {}, `${g.me}\n\n` + g.myPaste), el("pre", {}, `${g.opponent}\n\n` + g.oppPaste)));
     });
     c.append(plan);
@@ -155,9 +154,9 @@ function loadVideo(g) {
   $("viewer-title").textContent = `${g.me} vs ${g.opponent} · ${g.name}`;
   $("viewer-frame").src = embedUrl(g.vod);
   $("viewer-yt").href = g.vod;
-  $("viewer-yt").textContent = videoRef(g.vod).kind === "twitch" ? "Ouvrir sur Twitch" : "Ouvrir sur YouTube";
+  $("viewer-yt").textContent = videoRef(g.vod).kind === "twitch" ? t("open_tw") : t("open_yt");
   const list = games.filter((x) => x.matchKey === g.matchKey && videoRef(x.vod));
-  if (g.matchVod && startOf(g.matchVod)) list.unshift({ ...g, name: "Début du match", vod: g.matchVod, isMatch: true });
+  if (g.matchVod && startOf(g.matchVod)) list.unshift({ ...g, name: t("match_start"), vod: g.matchVod, isMatch: true });
   $("viewer-games").replaceChildren(...(list.length > 1 ? list.map((x) => {
     const on = x.isMatch ? g.isMatch : x === g;
     const b = el("button", { type: "button", class: "chip" + (on ? " on" : "") },
@@ -197,9 +196,9 @@ function renderResults() {
   const out = games.filter(matches).sort((a, b) => b.date.localeCompare(a.date) || a.i - b.i);
   $("list").replaceChildren(...out.slice(0, shown).map(card));
   $("noresult").hidden = out.length > 0;
-  $("count").textContent = out.length ? `${out.length} replay${out.length > 1 ? "s" : ""}` : "";
+  $("count").textContent = out.length ? tp("replays", out.length) : "";
   $("more").hidden = out.length <= shown;
-  $("more").textContent = `Afficher plus (${out.length - shown} restants)`;
+  $("more").textContent = t("more", { n: out.length - shown });
   return out.length;
 }
 $("more").onclick = () => { shown += PAGE; renderResults(); };
@@ -207,12 +206,12 @@ $("more").onclick = () => { shown += PAGE; renderResults(); };
 /* ---------- les deux Pokéballs ---------- */
 function drawTokens(side) {
   $("tokens-" + side).replaceChildren(...state[side].map((n) => {
-    const b = el("button", { type: "button", class: "token", title: "Retirer " + disp(n), "aria-label": "Retirer " + disp(n) }, icon(n), el("span", {}, disp(n)));
+    const b = el("button", { type: "button", class: "token", title: t("remove", { name: disp(n) }), "aria-label": t("remove", { name: disp(n) }) }, icon(n), el("span", {}, disp(n)));
     b.onclick = () => toggle(side, n);
     return b;
   }));
   const k = state[side].length;
-  $("cap-" + side).textContent = k ? `${k} Pokémon` : "Choisir des Pokémon";
+  $("cap-" + side).textContent = k ? t("pick_n", { n: k }) : t("pick_none");
   $("ball-" + side).dataset.active = String(k > 0);
 }
 
@@ -221,8 +220,8 @@ let openSide = null, lastFocus = null;
 function candidates() {
   const q = norm($("sheet-q").value);
   if (!q) return POOL;
-  const list = POOL.filter((n) => norm(n).includes(q) || norm(disp(n)).includes(q));
-  const exact = list.find((n) => norm(n) === q || norm(disp(n)) === q);
+  const list = POOL.filter((n) => matchName(n, q));
+  const exact = list.find((n) => matchName(n, q, true));
   return exact ? [exact, ...list.filter((n) => n !== exact)] : list;
 }
 function drawSheet() {
@@ -233,21 +232,21 @@ function drawSheet() {
     b.onclick = () => toggle(side, n);
     return b;
   })));
-  if (!$("sheet-grid").children.length) $("sheet-grid").append(el("p", { class: "none" }, "Aucun Pokémon de ce nom"));
+  if (!$("sheet-grid").children.length) $("sheet-grid").append(el("p", { class: "none" }, t("no_pokemon")));
   $("sheet-sel").replaceChildren(...state[side].map((n) => {
-    const c = el("button", { type: "button", class: "chip on", "aria-label": "Retirer " + disp(n) }, disp(n) + " ✕");
+    const c = el("button", { type: "button", class: "chip on", "aria-label": t("remove", { name: disp(n) }) }, disp(n) + " ✕");
     c.onclick = () => toggle(side, n);
     return c;
   }));
   const any = state.A.length || state.B.length;
   const n = any ? games.filter(matches).length : 0;
-  $("sheet-done").textContent = !any ? "Terminer" : n ? `Voir ${n} replay${n > 1 ? "s" : ""}` : "Aucun replay disponible";
+  $("sheet-done").textContent = !any ? t("done") : n ? tp("see", n) : t("noresult");
+  $("sheet-title").textContent = t(side === "A" ? "sheet_left" : "sheet_right");
 }
 function openSheet(side) {
   openSide = side;
   lastFocus = document.activeElement;
   $("sheet").dataset.side = side;
-  $("sheet-title").textContent = `Pokémon · côté ${SIDE[side]}`;
   $("sheet-q").value = "";
   $("leadOnly").checked = state.leadOnly;
   $("sheet").hidden = false;
@@ -296,4 +295,9 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("viewer").hidden) closeViewer(); else if (openSide) closeSheet();
 });
+langHooks.push(() => {
+  buildGames();      // renomme aussi les games sans nom (« Replay ») et retrie la liste des Pokémon dans la nouvelle langue
+  refresh();
+});
+initLang();
 refresh();
