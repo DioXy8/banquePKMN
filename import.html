@@ -12,70 +12,71 @@
 </head>
 <body>
   <div class="bg" aria-hidden="true"><i class="da"></i><i class="db"></i><i class="cut"></i><b class="ruler"></b></div>
-  <header class="topbar"><a class="back" href="index.html">← Replays</a></header>
+  <header class="topbar"><a class="back" href="index.html" data-i18n="i_back">← Replays</a><select id="lang" class="lang" data-i18n-aria="lang_label" aria-label="Langue"></select></header>
 
   <main class="wrap">
-    <h1 class="page-title">Importer un JSON</h1>
-    <p class="hint" style="margin-bottom:1.5rem">Sortie du parseur (« champions-replay ») ou export vgcplanner. Complète la vidéo, le gagnant et le début de chaque game, puis enregistre.</p>
+    <h1 class="page-title" data-i18n="i_title">Importer un JSON</h1>
+    <p class="hint" style="margin-bottom:1.5rem" data-i18n="i_intro"></p>
 
-    <div class="mode" role="radiogroup" aria-label="Où enregistrer les replays ?">
-      <label class="opt" id="opt-private"><input type="radio" name="mode" value="private"><span>Privé</span></label>
-      <label class="opt" id="opt-public"><input type="radio" name="mode" value="public"><span>Public</span></label>
+    <div class="mode" role="radiogroup" data-i18n-aria="mode_aria" aria-label="Où enregistrer les replays ?">
+      <label class="opt" id="opt-private"><input type="radio" name="mode" value="private"><span data-i18n="mode_private">Privé</span></label>
+      <label class="opt" id="opt-public"><input type="radio" name="mode" value="public"><span data-i18n="mode_public">Public</span></label>
     </div>
 
     <details class="box" id="gh-box" hidden>
-      <summary>Connexion GitHub <span id="gh-state" class="hint"></span></summary>
+      <summary><span data-i18n="gh_summary">Connexion GitHub</span> <span id="gh-state" class="hint"></span></summary>
       <div class="row2" style="margin-top:.8rem">
-        <label class="f">Dépôt (compte/nom)<input id="gh-repo" placeholder="DioXy8/banquePKMN" autocomplete="off"></label>
-        <label class="f">Branche<input id="gh-branch" value="main" autocomplete="off"></label>
-        <label class="f">Jeton GitHub<input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
+        <label class="f"><span data-i18n="gh_repo">Dépôt (compte/nom)</span><input id="gh-repo" placeholder="DioXy8/banquePKMN" autocomplete="off"></label>
+        <label class="f"><span data-i18n="gh_branch">Branche</span><input id="gh-branch" value="main" autocomplete="off"></label>
+        <label class="f"><span data-i18n="gh_token">Jeton GitHub</span><input id="gh-token" type="password" placeholder="github_pat_…" autocomplete="off"></label>
       </div>
-      <p class="hint">Le jeton est une clé qui autorise ce site à écrire dans ton dépôt à ta place, sans ton mot de passe. Pour le créer : sur GitHub, <em>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</em>. Choisis « Only select repositories » → banquePKMN. Dans « Permissions », reste sur l'onglet <em>Repositories</em>, clique <em>+ Add permissions</em>, coche <em>Contents</em>, puis dans la ligne qui apparaît règle l'accès sur <em>Read and write</em> (par défaut c'est « Read-only »). Copie-le (il commence par <code>github_pat_</code>) : il ne s'affiche qu'une fois. Il reste dans ton navigateur.</p>
-      <div><button type="button" class="btn ghost" id="gh-save">Enregistrer</button></div>
+      <p class="hint" data-i18n-html="gh_help"></p>
+      <div><button type="button" class="btn ghost" id="gh-save" data-i18n="gh_save">Enregistrer</button></div>
     </details>
 
     <section class="box">
-      <h2>Fichier</h2>
+      <h2 data-i18n="f_title">Fichier</h2>
       <label class="drop" id="drop">
-        <strong>Glisse un ou plusieurs fichiers .json ici</strong><span>ou clique pour les choisir</span>
+        <strong data-i18n="drop_main">Glisse un ou plusieurs fichiers .json ici</strong><span data-i18n="drop_sub">ou clique pour les choisir</span>
         <input id="file" type="file" accept=".json,application/json" multiple>
       </label>
-      <label class="f">Ou colle le JSON
+      <label class="f"><span data-i18n="paste_label">Ou colle le JSON</span>
         <textarea id="paste" placeholder='{"format":"champions-replay", ...}'></textarea>
       </label>
-      <div><button type="button" class="btn ghost" id="read-paste">Lire le JSON collé</button></div>
+      <div><button type="button" class="btn ghost" id="read-paste" data-i18n="paste_btn">Lire le JSON collé</button></div>
     </section>
 
     <section class="box">
-      <h2>Infos communes <span class="hint">(optionnel : laisse vide pour garder celles du fichier)</span></h2>
+      <h2><span data-i18n="c_title">Infos communes</span> <span class="hint" data-i18n="c_hint"></span></h2>
       <div class="row2">
-        <label class="f">Lien YouTube ou Twitch<input id="video" placeholder="https://www.youtube.com/watch?v=… ou https://www.twitch.tv/videos/…" autocomplete="off"></label>
-        <label class="f">Joueur<input id="player" autocomplete="off"></label>
-        <label class="f">Adversaire (seulement si un seul match)<input id="opp" autocomplete="off"></label>
-        <label class="f">Événement<input id="ev" placeholder="Nice Regionals 2027" autocomplete="off"></label>
-        <label class="f">Date<input id="dt" type="date"></label>
+        <label class="f"><span data-i18n="c_video">Lien YouTube ou Twitch</span><input id="video" placeholder="https://www.youtube.com/watch?v=… ou https://www.twitch.tv/videos/…" autocomplete="off"></label>
+        <label class="f"><span data-i18n="c_player">Joueur</span><input id="player" autocomplete="off"></label>
+        <label class="f"><span data-i18n="c_opp">Adversaire (seulement si un seul match)</span><input id="opp" autocomplete="off"></label>
+        <label class="f"><span data-i18n="c_ev">Événement</span><input id="ev" placeholder="Nice Regionals 2027" autocomplete="off"></label>
+        <label class="f"><span data-i18n="c_date">Date</span><input id="dt" type="date"></label>
       </div>
     </section>
 
     <section class="box">
-      <h2>Games <span id="found" class="hint">Aucune game chargée.</span></h2>
+      <h2><span data-i18n="g_title">Games</span> <span id="found" class="hint"></span></h2>
       <div id="rows"></div>
       <div class="actions">
-        <button type="button" class="btn primary" id="save-local" disabled>Garder sur mon ordinateur</button>
-        <button type="button" class="btn primary" id="publish" disabled hidden>Publier pour tout le monde</button>
-        <button type="button" class="btn ghost" id="reset">Vider</button>
+        <button type="button" class="btn primary" id="save-local" disabled data-i18n="save_local">Garder sur mon ordinateur</button>
+        <button type="button" class="btn primary" id="publish" disabled hidden data-i18n="publish">Publier pour tout le monde</button>
+        <button type="button" class="btn ghost" id="reset" data-i18n="reset">Vider</button>
       </div>
       <p id="status" class="status" aria-live="polite"></p>
     </section>
 
     <section class="box" id="local-box">
-      <h2>Replays gardés sur cet ordinateur</h2>
+      <h2 data-i18n="l_title">Replays gardés sur cet ordinateur</h2>
       <p class="hint" id="local-info"></p>
-      <div><button type="button" class="btn ghost small" id="local-clear" hidden>Tout supprimer</button></div>
+      <div><button type="button" class="btn ghost small" id="local-clear" hidden data-i18n="l_clear">Tout supprimer</button></div>
     </section>
   </main>
 
   <script src="names.js"></script>
+  <script src="i18n.js"></script>
   <script src="common.js"></script>
   <script src="github.js"></script>
   <script src="import.js"></script>
