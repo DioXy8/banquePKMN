@@ -1,15 +1,27 @@
-/* Utilitaires partagés (index.html et add.html). Nécessite data/names.js avant. */
+/* Utilitaires partagés (index.html et import.html). Nécessite names.js et i18n.js avant. */
 const $ = (id) => document.getElementById(id);
-const names = window.VGC_NAMES || {};
-const norm = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+// Noms des espèces par langue : window.VGC_NAMES = { en: [...], fr: [...], ... } (même ordre)
+const RAW_NAMES = window.VGC_NAMES || {};
+const NAMES = {};
+for (const l of Object.keys(RAW_NAMES)) NAMES[l] = Object.fromEntries((RAW_NAMES.en || []).map((en, i) => [en, RAW_NAMES[l][i]]));
+const names = NAMES.en || {};           // clés = espèces (noms anglais) : sert aussi de liste d'espèces
+const speciesName = (n) => (NAMES[LANG] && NAMES[LANG][n]) || n;
+const norm = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 // Espèces dont le mâle et la femelle se jouent différemment : on les garde séparées (♂ = nom de base, ♀ = "-F")
 const SPLIT = ["Basculegion-F", "Indeedee-F", "Meowstic-F"];
 const SPLIT_MALE = SPLIT.map((n) => n.replace(/-F$/, ""));
 const disp = (n) => {
-  if (SPLIT.includes(n)) return `${names[n.replace(/-F$/, "")] || n} ♀`;
-  if (SPLIT_MALE.includes(n)) return `${names[n] || n} ♂`;
-  return names[n] || n;
+  if (SPLIT.includes(n)) return `${speciesName(n.replace(/-F$/, ""))} ♀`;
+  if (SPLIT_MALE.includes(n)) return `${speciesName(n)} ♂`;
+  return speciesName(n);
 };
+// Recherche multilingue : un nom tapé dans n'importe quelle langue (fr, en, de, es, ja) retrouve le Pokémon
+const SEARCH = {};
+for (const en of Object.keys(names)) SEARCH[en] = Object.keys(NAMES).map((l) => norm(NAMES[l][en] || "")).filter(Boolean);
+function matchName(n, q, exact = false) {
+  const keys = [...(SEARCH[n.replace(/-F$/, "")] || []), norm(n)];
+  return exact ? keys.includes(q) || norm(disp(n)) === q : keys.some((k) => k.includes(q)) || norm(disp(n)).includes(q);
+}
 const fix = (s = "") => s.replace(/Â·/g, "·").replace(/\s+/g, " ").trim();
 const spriteUrl = (n) =>
   "https://play.pokemonshowdown.com/sprites/gen5/" +
@@ -103,7 +115,7 @@ function replayGame(r) {
   }
   return {
     me, opponent, archetype: "", channel: src.channel || "", event: src.title || "", round: "",
-    name: gm.name || "Replay", date: ymd(src.upload_date),
+    name: gm.name || t("replay_name"), date: ymd(src.upload_date),
     winner: gm.winner === "me" ? me : gm.winner === "opp" ? opponent : "",
     vod: videoUrl(ref, gm.start ?? src.start), matchVod: "", matchKey: ++matchCounter,
     sel: {
