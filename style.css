@@ -9,8 +9,8 @@
   --ink: #f1f4fb; --muted: #a3adc2;
   --a: #6b95ff; --b: #ff9a3c;            /* côté gauche (bleu) / côté droit (orange) */
   --r-sm: 10px; --r: 16px; --r-lg: 22px;
-  --font-display: "Unbounded", system-ui, sans-serif;
-  --font: "Manrope", system-ui, sans-serif;
+  --font-display: "Unbounded", "Noto Sans JP", system-ui, sans-serif;
+  --font: "Manrope", "Noto Sans JP", system-ui, sans-serif;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -240,3 +240,9 @@ button { cursor: pointer; }
 
 .thumb.tw { background: linear-gradient(135deg, #2b1f55, #6441a5); }
 .thumb .twlabel { position: absolute; left: .6rem; top: .5rem; font: 700 .8rem var(--font-display); letter-spacing: .06em; color: rgba(255,255,255,.85); }
+
+/* ---- sélecteur de langue ---- */
+.lang { min-height: 40px; padding: .4rem .9rem; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card-bg); backdrop-filter: blur(8px); color: var(--ink); font-weight: 700; font-size: .85rem; cursor: pointer; margin-left: auto; }
+.topbar .lang + .import, .topbar .lang + .back { margin-left: .5rem; }
+.topbar .back + .lang { margin-left: auto; }
+.lang option { background: #0e1220; color: var(--ink); }
