@@ -11,10 +11,10 @@ function gh(init = {}) {
   return fetch(url, { ...init, headers: { Authorization: `Bearer ${c.token}`, Accept: "application/vnd.github+json" } });
 }
 async function why(r) {
-  if (r.status === 401) return "Jeton refusé (expiré ou mal copié).";
-  if (r.status === 403) return "Droits insuffisants : le jeton doit avoir « Contents : Read and write » sur ce dépôt.";
-  if (r.status === 404) return "Dépôt ou branche introuvable (vérifie le nom et les droits du jeton).";
-  try { return (await r.json()).message || "Erreur GitHub " + r.status; } catch { return "Erreur GitHub " + r.status; }
+  if (r.status === 401) return t("g_401");
+  if (r.status === 403) return t("g_403");
+  if (r.status === 404) return t("g_404");
+  try { return (await r.json()).message || t("g_err", { n: r.status }); } catch { return t("g_err", { n: r.status }); }
 }
 
 // Ajoute des exports (n'importe quel format accepté) à la liste de index.js, en gardant l'en-tête et les exports existants
@@ -26,11 +26,11 @@ async function appendExports(entries, label) {
     if (r.ok) {
       const j = await r.json();
       sha = j.sha;
-      if (!j.content && j.size > 0) throw new Error("index.js dépasse 1 Mo : il faut le scinder en plusieurs fichiers (dis-le moi).");
+      if (!j.content && j.size > 0) throw new Error(t("g_big"));
       const m = /^([\s\S]*?)window\.VGC_EXPORTS\s*=\s*([\s\S]*?);\s*$/.exec(dec(j.content));
-      if (!m) throw new Error("index.js illisible : la ligne « window.VGC_EXPORTS = [ … ]; » est introuvable.");
+      if (!m) throw new Error(t("g_unread"));
       head = m[1];
-      try { list = JSON.parse(m[2]); } catch (e) { throw new Error("index.js n'est pas du JSON valide (virgule en trop ou commentaire dans la liste ?)."); }
+      try { list = JSON.parse(m[2]); } catch (e) { throw new Error(t("g_json")); }
     } else if (r.status !== 404) throw new Error(await why(r));
     list.push(...entries);
     const text = head + "window.VGC_EXPORTS = [\n" + list.map((e) => JSON.stringify(e)).join(",\n") + "\n];\n";
@@ -40,7 +40,7 @@ async function appendExports(entries, label) {
     if (p.ok) return;
     if (p.status !== 409 && p.status !== 422) throw new Error(await why(p));
   }
-  throw new Error("Le fichier a changé entre-temps, réessaie.");
+  throw new Error(t("g_conflict"));
 }
 
 // Raccourci : ajoute des "teams" au format vgcplanner
